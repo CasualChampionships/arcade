@@ -11,7 +11,7 @@ replay-studio       = "a2e312635c"
 molang-compiler     = "3.1.1.19"
 
 # Compatibility
-carpet        = "v26.4"
+carpet        = "26.4+v261209"
 c2me          = "0.4.2-alpha.0.160+26.4.1-rc-1"
 polymer       = "0.19.0+26.4-rc-1"
 sgui          = "2.3.0+26.4"
@@ -43,7 +43,7 @@ replay-studio          = { module = "com.github.ReplayMod:ReplayStudio"    , ver
 molang-compiler        = { module = "gg.moonflower:molang-compiler"        , version.ref = "molang-compiler" }
 
 # Compatibility
-carpet        = { module = "com.github.gnembon:fabric-carpet"    , version.ref = "carpet" }
+carpet        = { module = "carpet:fabric-carpet"                , version.ref = "carpet" }
 c2me          = { module = "maven.modrinth:c2me-fabric"          , version.ref = "c2me" }
 polymer-core  = { module = "eu.pb4:polymer-core"                 , version.ref = "polymer" }
 sgui          = { module = "eu.pb4:sgui"                         , version.ref = "sgui" }
