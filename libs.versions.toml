@@ -1,34 +1,34 @@
 [versions]
-minecraft           = "26.4-pre-1"
+minecraft           = "26.4"
 java                = "25"
-kotlin              = "2.4.20"
+kotlin              = "2.5.0"
 fabric-loader       = "0.20.1"
-fabric-api          = "0.167.1+26.4"
+fabric-api          = "0.169.3+26.4.1"
 server-translations = "3.2.0+26.3"
 
-fabric-kotlin       = "1.14.2+kotlin.2.4.21"
+fabric-kotlin       = "1.14.4+kotlin.2.5.0"
 replay-studio       = "a2e312635c"
 molang-compiler     = "3.1.1.19"
 
 # Compatibility
-carpet        = "26.3"
-c2me          = "0.4.2-alpha.0.87+26.3"
-polymer       = "0.18.2+26.3"
-sgui          = "2.2.0+26.3"
-voicechat     = "fabric-2.6.24+26.3"
-voicechat-api = "2.6.24"
+carpet        = "v26.4"
+c2me          = "0.4.2-alpha.0.160+26.4.1-rc-1"
+polymer       = "0.19.0+26.4-rc-1"
+sgui          = "2.3.0+26.4"
+voicechat     = "fabric-2.6.27+26.4-rc-2"
+voicechat-api = "2.6.27"
 vmp           = "0.2.0+beta.7.238+26.3"
 
 # Testing
 reflections = "0.10.2"
-junit       = "5.14.4"
+junit       = "5.14.4" # mcbump:ignore
 
 # Documentation
 joystick = "1.0.5"
 
 # Plugins
-fabric-loom = "1.19-SNAPSHOT"
-spotless    = "8.10.2"
+fabric-loom = "1.20-SNAPSHOT"
+spotless    = "8.12.0"
 shadow      = "9.6.1"
 explosion   = "0.3.2"
 lens        = "1.0.1"
