@@ -13,7 +13,6 @@ import net.casual.arcade.utils.chat.PlayerFormattedChat
 import net.casual.arcade.utils.compat.SguiCompatLayer
 import net.casual.arcade.utils.component.joinToComponent
 import net.casual.arcade.utils.impl.Sound
-import net.casual.arcade.utils.level.server
 import net.casual.arcade.utils.math.location.LocationWithLevel
 import net.casual.arcade.utils.scoreboard.add
 import net.casual.arcade.utils.time.MinecraftTimeDuration

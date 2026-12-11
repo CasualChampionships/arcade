@@ -278,7 +278,7 @@ internal class RoutineTask<O>(
             this.task.journal.suspendedAt(index)
 
             try {
-                suspendCoroutineUninterceptedOrReturn<Any?> { continuation ->
+                val _ = suspendCoroutineUninterceptedOrReturn<Any?> { continuation ->
                     this.task.suspendAt(continuation)
                     this.task.scheduler?.startAwaiting(this.task)
                     COROUTINE_SUSPENDED

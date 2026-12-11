@@ -14,7 +14,6 @@ import net.casual.arcade.observer.tracker.ObserverTracker
 import net.casual.arcade.observer.utils.asPlayerOrNull
 import net.casual.arcade.utils.EnumUtils
 import net.casual.arcade.utils.arcade
-import net.casual.arcade.utils.level.server
 import net.casual.arcade.utils.network.PacketSender
 import net.casual.arcade.utils.serialization.codec.CodecProvider
 import net.casual.arcade.virtual.entity.attachment.SimpleVirtualEntityAttachment
