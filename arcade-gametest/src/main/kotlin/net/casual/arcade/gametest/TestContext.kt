@@ -328,25 +328,25 @@ public class TestContext(public val helper: GameTestHelper) {
     }
 
     public inline fun <reified T: Packet<*>> TestFakePlayer.assertSent(predicate: (T) -> Boolean = { true }): T {
-        return this.sent(predicate).firstOrNull()
+        return this.sent(predicate = predicate).firstOrNull()
             ?: fail("Expected ${T::class.java.simpleName} sent to ${this.username}, saw: ${this.packetsAsString()}")
     }
 
     public fun TestFakePlayer.assertSent(packet: Packet<*>) {
-        if (!this.packets().contains(packet)) {
+        if (!this.flattenedPackets().contains(packet)) {
             fail("Expected ${packet.getDebugName()} sent to ${this.username}, saw: ${this.packetsAsString()}")
         }
     }
 
     public inline fun <reified T: Packet<*>> TestFakePlayer.assertNotSent(predicate: (T) -> Boolean = { true }) {
-        val found = this.sent(predicate)
+        val found = this.sent(predicate = predicate)
         if (found.isNotEmpty()) {
             fail("Expected no ${T::class.java.simpleName} sent to ${this.username}, saw ${this.packetsAsString()}")
         }
     }
 
     public fun TestFakePlayer.assertNotSent(packet: Packet<*>) {
-        if (this.packets().contains(packet)) {
+        if (this.flattenedPackets().contains(packet)) {
             fail("Expected no ${packet.getDebugName()} sent to ${this.username}, saw: ${this.packetsAsString()}")
         }
     }

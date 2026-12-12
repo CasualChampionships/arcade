@@ -47,7 +47,7 @@ public class NametagVirtualEntityAttachment(
         entity.observers.broadcast { observer ->
             entity.stopObservingAndSendPackets(observer)
             val tracked = this.tracked[observer]
-            if (!tracked.isEmpty()) {
+            if (tracked.isNotEmpty()) {
                 tracked.remove(entity)
                 this.resendNametagStackFor(observer, observer, tracked, false)
             }
@@ -59,6 +59,9 @@ public class NametagVirtualEntityAttachment(
             entity.observers.broadcast { observer ->
                 entity.stopObservingAndSendPackets(observer)
             }
+        }
+        for (observer in this.tracked.keySet()) {
+            this.root.sendBundledDespawnPackets(observer)
         }
         this.tracked.clear()
         this.nametags.clear()

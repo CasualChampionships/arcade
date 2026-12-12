@@ -6,16 +6,13 @@ package net.casual.arcade.gametest.utils
 
 import com.mojang.authlib.GameProfile
 import io.netty.channel.embedded.EmbeddedChannel
-import net.casual.arcade.gametest.TestContext
 import net.casual.arcade.npc.FakePlayer
 import net.casual.arcade.npc.network.FakeConnection
 import net.casual.arcade.npc.network.FakeGamePacketListenerImpl
 import net.casual.arcade.utils.getDebugName
-import net.casual.arcade.utils.player.username
 import net.minecraft.network.Connection
-import net.minecraft.gametest.framework.GameTestAssertException
-import net.minecraft.network.chat.Component
 import net.minecraft.network.protocol.Packet
+import net.minecraft.network.protocol.game.ClientboundBundlePacket
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ClientInformation
 import net.minecraft.server.level.ServerLevel
@@ -76,6 +73,12 @@ public open class TestFakePlayer(
         return this.recorded
     }
 
+    public fun flattenedPackets(): List<Packet<*>> {
+        return this.packets().flatMap { packet ->
+            if (packet is ClientboundBundlePacket) packet.subPackets() else listOf(packet)
+        }
+    }
+
     /**
      * Discards recorded packets.
      */
@@ -85,11 +88,15 @@ public open class TestFakePlayer(
     }
 
     public fun packetsAsString(): String {
-        return this.packets().joinToString { packet -> packet.getDebugName() }
+        return this.flattenedPackets().joinToString { packet -> packet.getDebugName() }
     }
 
-    public inline fun <reified T: Packet<*>> sent(predicate: (T) -> Boolean = { true }): List<T> {
-        return this.packets().filterIsInstance<T>().filter(predicate)
+    public inline fun <reified T: Packet<*>> sent(
+        flattened: Boolean = true,
+        predicate: (T) -> Boolean = { true }
+    ): List<T> {
+        val packets = if (flattened) this.flattenedPackets() else this.packets()
+        return packets.filterIsInstance<T>().filter(predicate)
     }
 
     private fun drain() {
