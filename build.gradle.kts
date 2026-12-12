@@ -86,6 +86,7 @@ fun registerBumpTask(name: String, summary: String, bump: (ModVersion) -> ModVer
     tasks.register(name) {
         group = "versioning"
         description = summary
+        notCompatibleWithConfigurationCache("References build script state")
         doLast {
             val text = modVersionProperties.readText()
             val current = ModVersion.parse(
@@ -125,6 +126,7 @@ registerBumpTask("bumpBeta", "Bumps to the next beta version") { version ->
 tasks.register("newModule") {
     group = "scaffolding"
     description = "Scaffolds a new arcade module (usage: -Pmodule=arcade-<name> [-PmoduleName=\"Display Name\"])"
+    notCompatibleWithConfigurationCache("References build script state")
     doLast {
 
         val module = (findProperty("module") as String?)?.trim()

@@ -108,15 +108,9 @@ publishing {
         val mavenUrl = System.getenv("MAVEN_URL")
         if (mavenUrl != null) {
             maven {
+                name = "maven"
                 url = uri(mavenUrl)
-                val mavenUsername = System.getenv("MAVEN_USERNAME")
-                val mavenPassword = System.getenv("MAVEN_PASSWORD")
-                if (mavenUsername != null && mavenPassword != null) {
-                    credentials {
-                        username = mavenUsername
-                        password = mavenPassword
-                    }
-                }
+                credentials(PasswordCredentials::class)
             }
         }
     }
