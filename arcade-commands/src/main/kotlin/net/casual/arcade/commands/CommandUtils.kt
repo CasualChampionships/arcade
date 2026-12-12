@@ -21,6 +21,7 @@ import net.casual.arcade.utils.math.location.Location
 import net.casual.arcade.utils.math.location.LocationWithLevel
 import net.casual.arcade.utils.math.location.asLocation
 import net.fabricmc.fabric.api.permission.v1.PermissionPredicates
+import net.fabricmc.fabric.impl.permission.FabricPermissionCommandCheck
 import net.minecraft.commands.CommandBox
 import net.minecraft.commands.CommandSourceStack
 import net.minecraft.commands.Commands
@@ -171,6 +172,20 @@ public fun <T: ArgumentBuilder<CommandSourceStack, T>> ArgumentBuilder<CommandSo
     fallback: Boolean
 ): T {
     return this.requires(PermissionPredicates.require(permission, fallback))
+}
+
+@Suppress("UnstableApiUsage")
+public fun <T: ArgumentBuilder<CommandSourceStack, T>> ArgumentBuilder<CommandSourceStack, T>.requiresPermissionOr(
+    permission: Identifier,
+    fallback: (PermissionSetSupplier) -> Boolean
+): T {
+    fun checkFallback(obj: Any): Boolean {
+        return obj is PermissionSetSupplier && fallback.invoke(obj)
+    }
+    return this.requires(FabricPermissionCommandCheck(
+        { owner -> owner.checkPermission(permission, checkFallback(owner)) },
+        { supplier -> checkFallback(supplier) }
+    ))
 }
 
 public fun <T: ArgumentBuilder<CommandSourceStack, T>> ArgumentBuilder<CommandSourceStack, T>.requiresPlayer(
