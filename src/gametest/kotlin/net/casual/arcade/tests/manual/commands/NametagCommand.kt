@@ -9,6 +9,7 @@ import net.casual.arcade.commands.utils.literal
 import net.casual.arcade.nametags.Nametag
 import net.casual.arcade.nametags.extensions.EntityNametagExtension.Companion.nametagExtension
 import net.casual.arcade.observer.Observer
+import net.casual.arcade.utils.color.ColorARGB
 import net.minecraft.commands.CommandBuildContext
 import net.minecraft.commands.CommandSourceStack
 import net.minecraft.commands.arguments.ComponentArgument
@@ -50,6 +51,9 @@ object NametagCommand: CommandTree<CommandSourceStack> {
         val text = Component.literal("Blinky")
         for (entity in targets) {
             entity.nametagExtension.add(object: Nametag {
+                override val backgroundColor: ColorARGB?
+                    get() = null
+
                 override fun getComponent(observee: Entity): Component {
                     return text
                 }

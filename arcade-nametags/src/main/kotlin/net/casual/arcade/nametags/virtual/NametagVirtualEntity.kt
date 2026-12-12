@@ -6,7 +6,6 @@ package net.casual.arcade.nametags.virtual
 
 import net.casual.arcade.nametags.Nametag
 import net.casual.arcade.observer.Observer
-import net.casual.arcade.observer.tracker.SimpleObserverTracker
 import net.casual.arcade.observer.utils.asPlayerOrNull
 import net.casual.arcade.virtual.entity.SimpleParentVirtualEntity
 import net.casual.arcade.virtual.entity.attachment.VirtualEntityAttachment
@@ -14,11 +13,13 @@ import net.casual.arcade.virtual.entity.display.SimpleVirtualTextDisplay
 import net.casual.arcade.virtual.entity.location.VirtualPosition
 import net.casual.arcade.virtual.entity.location.VirtualRotation
 import net.casual.arcade.virtual.entity.utils.attachWithParentObservers
+import net.minecraft.util.ARGB
 import net.minecraft.world.entity.Display
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.phys.Vec2
 import net.minecraft.world.phys.Vec3
 import org.joml.Vector3f
+import kotlin.math.max
 
 public class NametagVirtualEntity(
     attachment: VirtualEntityAttachment,
@@ -38,18 +39,17 @@ public class NametagVirtualEntity(
         this.initializeTextDisplay(this.background)
 
         this.background.setSeeThrough(this.nametag.isVisibleThroughWalls(this.entity))
-        this.background.setTextOpacity(30)
         this.foreground.setSeeThrough(false)
         this.foreground.setTextOpacity(-1)
-        // This is a weird hack, if we set the background color
-        // to 0 then Minecraft renders it in a different order
-        this.foreground.setBackgroundColor(1)
+        this.foreground.setBackgroundColor(0)
 
         val color = this.nametag.backgroundColor
         if (color == null) {
             this.background.setDefaultBackground(true)
+            this.background.setTextOpacity(this.getSeeThroughTextOpacity(DEFAULT_BACKGROUND_OPACITY))
         } else {
             this.background.setBackgroundColor(color.color())
+            this.background.setTextOpacity(this.getSeeThroughTextOpacity(ARGB.alphaFloat(color.color())))
         }
     }
 
@@ -65,7 +65,7 @@ public class NametagVirtualEntity(
         // When the player sneaks, the background becomes
         // non-see-through and the foreground becomes invisible
         this.background.setSeeThrough(false)
-        this.foreground.setTextOpacity(-127)
+        this.foreground.setTextOpacity(0)
 
         this.sneaking = true
     }
@@ -107,5 +107,13 @@ public class NametagVirtualEntity(
         entity.setBillboardConstraints(Display.BillboardConstraints.CENTER)
         entity.setTranslation(Vector3f(0.0F, -0.2F, 0.0F))
         entity.setInvisible(true)
+    }
+
+    private fun getSeeThroughTextOpacity(backgroundOpacity: Float): Byte {
+        return ARGB.as8BitChannel(max((backgroundOpacity + 0.75F) * 0.5F, 0.5F)).toByte()
+    }
+
+    private companion object {
+        const val DEFAULT_BACKGROUND_OPACITY = 0.25F
     }
 }
