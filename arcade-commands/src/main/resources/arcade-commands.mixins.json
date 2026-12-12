@@ -9,13 +9,11 @@
   "mixins": [
     "ClientboundCommandsPacketMixin",
     "CommandBoxAccessor",
-    "CommandBoxMixin",
     "CommandDispatcherMixin",
     "CommandNodeMixin",
     "ParseBoxResultAccessor",
     "PlayerListMixin",
-    "SerializableArgumentMixin",
-    "ServerGamePacketListenerImplMixin"
+    "SerializableArgumentMixin"
   ],
   "injectors": {
     "defaultRequire": 1

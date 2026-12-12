@@ -3,6 +3,12 @@ package net.casual.arcade.tests.manual.commands
 import com.mojang.brigadier.builder.LiteralArgumentBuilder
 import com.mojang.brigadier.context.CommandContext
 import net.casual.arcade.commands.*
+import net.casual.arcade.commands.utils.argument
+import net.casual.arcade.commands.utils.fail
+import net.casual.arcade.commands.utils.literal
+import net.casual.arcade.commands.utils.location
+import net.casual.arcade.commands.utils.success
+import net.casual.arcade.commands.utils.suggests
 import net.casual.arcade.model.definition.ModelDefinition
 import net.casual.arcade.model.format.ModelLoadOptions
 import net.casual.arcade.model.format.blockbench.BlockbenchModelLoader

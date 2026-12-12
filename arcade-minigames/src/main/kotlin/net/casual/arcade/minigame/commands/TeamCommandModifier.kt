@@ -7,6 +7,10 @@ package net.casual.arcade.minigame.commands
 import com.mojang.brigadier.builder.LiteralArgumentBuilder
 import com.mojang.brigadier.context.CommandContext
 import net.casual.arcade.commands.*
+import net.casual.arcade.commands.utils.argument
+import net.casual.arcade.commands.utils.fail
+import net.casual.arcade.commands.utils.literal
+import net.casual.arcade.commands.utils.success
 import net.casual.arcade.utils.component.joinToComponent
 import net.casual.arcade.utils.scoreboard.RandomizedTeams
 import net.minecraft.commands.CommandBuildContext

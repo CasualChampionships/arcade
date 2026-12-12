@@ -2,9 +2,8 @@ package net.casual.arcade.tests.manual.minigame
 
 import com.mojang.serialization.MapCodec
 import net.casual.arcade.commands.CommandTree
-import net.casual.arcade.commands.argument
-import net.casual.arcade.commands.executes
-import net.casual.arcade.commands.literal
+import net.casual.arcade.commands.utils.argument
+import net.casual.arcade.commands.utils.literal
 import net.casual.arcade.dimensions.level.LevelPersistence
 import net.casual.arcade.dimensions.level.builder.CustomLevelBuilder
 import net.casual.arcade.dimensions.level.vanilla.VanillaDimension

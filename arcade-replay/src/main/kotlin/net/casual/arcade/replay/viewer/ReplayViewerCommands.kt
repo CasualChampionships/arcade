@@ -11,6 +11,10 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder
 import com.mojang.brigadier.context.CommandContext
 import com.mojang.brigadier.tree.CommandNode
 import net.casual.arcade.commands.*
+import net.casual.arcade.commands.utils.argument
+import net.casual.arcade.commands.utils.fail
+import net.casual.arcade.commands.utils.literal
+import net.casual.arcade.commands.utils.success
 import net.casual.arcade.replay.viewer.ReplayViewerUtils.getViewingReplay
 import net.casual.arcade.utils.DateTimeUtils.formatHHMMSS
 import net.minecraft.ChatFormatting
@@ -45,7 +49,7 @@ public object ReplayViewerCommands {
     public fun handleCommand(command: String, viewer: ReplayViewer) {
         viewer.server.execute {
             val source = viewer.player.createCommandSourceStack().withSource(ReplayViewerCommandSource(viewer))
-            val result = this.parseBox.parseWithPlayer(viewer.player, command, ParseContext.of(source))
+            val result = this.parseBox.parse(command, ParseContext.of(source))
             Commands.performCommand(source, result, command)
         }
     }

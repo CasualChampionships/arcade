@@ -3,6 +3,11 @@ package net.casual.arcade.tests.manual.commands
 import com.mojang.brigadier.builder.LiteralArgumentBuilder
 import com.mojang.brigadier.context.CommandContext
 import net.casual.arcade.commands.*
+import net.casual.arcade.commands.utils.argument
+import net.casual.arcade.commands.utils.fail
+import net.casual.arcade.commands.utils.literal
+import net.casual.arcade.commands.utils.success
+import net.casual.arcade.commands.utils.suggests
 import net.casual.arcade.events.GlobalEventHandler
 import net.casual.arcade.events.server.player.PlayerJoinEvent
 import net.casual.arcade.events.utils.register

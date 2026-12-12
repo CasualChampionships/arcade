@@ -7,7 +7,7 @@ package net.casual.arcade.minigame
 import com.google.common.collect.LinkedHashMultimap
 import com.mojang.serialization.Dynamic
 import com.mojang.serialization.JsonOps
-import net.casual.arcade.commands.register
+import net.casual.arcade.commands.utils.register
 import net.casual.arcade.events.GlobalEventHandler
 import net.casual.arcade.events.phase.BuiltInEventPhases
 import net.casual.arcade.events.server.ServerRegisterCommandEvent

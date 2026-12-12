@@ -6,23 +6,11 @@ package net.casual.arcade.minigame.managers
 
 import net.minecraft.world.level.storage.ValueOutput
 import com.mojang.serialization.Codec
-import com.mojang.brigadier.CommandDispatcher
-import com.mojang.brigadier.builder.LiteralArgumentBuilder
-import com.mojang.brigadier.tree.CommandNode
 import com.mojang.brigadier.tree.LiteralCommandNode
-import net.casual.arcade.commands.CommandTree
 import net.casual.arcade.commands.ducks.DeletableCommand
-import net.casual.arcade.commands.literal
 import net.casual.arcade.commands.manager.ServerCommandManager
-import net.casual.arcade.events.server.block.CommandBlockExecuteEvent
-import net.casual.arcade.events.server.player.PlayerCommandEvent
-import net.casual.arcade.events.server.player.PlayerCommandSuggestionsEvent
-import net.casual.arcade.events.server.player.PlayerSendCommandsEvent
-import net.casual.arcade.events.utils.register
 import net.casual.arcade.minigame.Minigame
 import net.casual.arcade.minigame.events.*
-import net.minecraft.commands.CommandBuildContext
-import net.minecraft.commands.CommandSourceStack
 import net.minecraft.server.level.ServerPlayer
 
 /**

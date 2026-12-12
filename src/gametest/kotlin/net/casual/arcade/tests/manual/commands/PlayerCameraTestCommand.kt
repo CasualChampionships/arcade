@@ -4,6 +4,11 @@ import com.mojang.brigadier.Command
 import com.mojang.brigadier.builder.LiteralArgumentBuilder
 import com.mojang.brigadier.context.CommandContext
 import net.casual.arcade.commands.*
+import net.casual.arcade.commands.utils.argument
+import net.casual.arcade.commands.utils.executes
+import net.casual.arcade.commands.utils.literal
+import net.casual.arcade.commands.utils.location
+import net.casual.arcade.commands.utils.locationWithLevel
 import net.casual.arcade.events.GlobalEventHandler
 import net.casual.arcade.events.server.ServerTickEvent
 import net.casual.arcade.events.utils.register

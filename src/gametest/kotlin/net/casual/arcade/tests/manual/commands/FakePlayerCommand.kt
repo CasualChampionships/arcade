@@ -5,6 +5,10 @@ import com.mojang.brigadier.context.CommandContext
 import com.mojang.brigadier.suggestion.Suggestions
 import com.mojang.brigadier.suggestion.SuggestionsBuilder
 import net.casual.arcade.commands.*
+import net.casual.arcade.commands.utils.argument
+import net.casual.arcade.commands.utils.fail
+import net.casual.arcade.commands.utils.literal
+import net.casual.arcade.commands.utils.success
 import net.casual.arcade.npc.FakePlayer
 import net.casual.arcade.npc.pathfinding.Path
 import net.casual.arcade.utils.player.username

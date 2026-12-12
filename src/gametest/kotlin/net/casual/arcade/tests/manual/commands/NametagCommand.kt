@@ -3,9 +3,9 @@ package net.casual.arcade.tests.manual.commands
 import com.mojang.brigadier.builder.LiteralArgumentBuilder
 import com.mojang.brigadier.context.CommandContext
 import net.casual.arcade.commands.CommandTree
-import net.casual.arcade.commands.argument
-import net.casual.arcade.commands.executes
-import net.casual.arcade.commands.literal
+import net.casual.arcade.commands.utils.argument
+import net.casual.arcade.commands.utils.executes
+import net.casual.arcade.commands.utils.literal
 import net.casual.arcade.nametags.Nametag
 import net.casual.arcade.nametags.extensions.EntityNametagExtension.Companion.nametagExtension
 import net.casual.arcade.observer.Observer

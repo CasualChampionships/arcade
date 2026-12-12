@@ -3,10 +3,10 @@ package net.casual.arcade.tests.manual.commands
 import com.mojang.brigadier.builder.LiteralArgumentBuilder
 import com.mojang.brigadier.context.CommandContext
 import kotlinx.atomicfu.atomic
-import net.casual.arcade.commands.argument
-import net.casual.arcade.commands.executes
-import net.casual.arcade.commands.literal
-import net.casual.arcade.commands.success
+import net.casual.arcade.commands.utils.argument
+import net.casual.arcade.commands.utils.executes
+import net.casual.arcade.commands.utils.literal
+import net.casual.arcade.commands.utils.success
 import net.casual.arcade.events.GlobalEventHandler
 import net.casual.arcade.events.server.player.PlayerLoginEvent
 import net.casual.arcade.events.utils.register

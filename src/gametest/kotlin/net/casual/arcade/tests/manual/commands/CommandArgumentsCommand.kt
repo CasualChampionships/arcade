@@ -4,6 +4,10 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder
 import com.mojang.brigadier.context.CommandContext
 import net.casual.arcade.commands.*
 import net.casual.arcade.commands.arguments.ChunkPosArgument
+import net.casual.arcade.commands.utils.argument
+import net.casual.arcade.commands.utils.executes
+import net.casual.arcade.commands.utils.literal
+import net.casual.arcade.commands.utils.success
 import net.minecraft.commands.CommandBuildContext
 import net.minecraft.commands.CommandSourceStack
 

@@ -3,8 +3,8 @@ package net.casual.arcade.tests.manual.commands
 import com.mojang.brigadier.builder.LiteralArgumentBuilder
 import com.mojang.brigadier.context.CommandContext
 import net.casual.arcade.commands.CommandTree
-import net.casual.arcade.commands.literal
-import net.casual.arcade.commands.success
+import net.casual.arcade.commands.utils.literal
+import net.casual.arcade.commands.utils.success
 import net.casual.arcade.dimensions.level.LevelPersistence
 import net.casual.arcade.dimensions.utils.addCustomLevel
 import net.casual.arcade.dimensions.utils.impl.VoidChunkGenerator

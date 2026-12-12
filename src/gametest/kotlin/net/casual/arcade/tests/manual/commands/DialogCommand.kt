@@ -3,8 +3,8 @@ package net.casual.arcade.tests.manual.commands
 import com.mojang.brigadier.builder.LiteralArgumentBuilder
 import com.mojang.brigadier.context.CommandContext
 import net.casual.arcade.commands.CommandTree
-import net.casual.arcade.commands.executes
-import net.casual.arcade.commands.literal
+import net.casual.arcade.commands.utils.executes
+import net.casual.arcade.commands.utils.literal
 import net.casual.arcade.tests.manual.guis.dialog.TestDialog
 import net.minecraft.commands.CommandBuildContext
 import net.minecraft.commands.CommandSourceStack

@@ -9,9 +9,9 @@ import com.mojang.brigadier.context.CommandContext
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap
 import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet
 import net.casual.arcade.commands.CommandTree
-import net.casual.arcade.commands.argument
-import net.casual.arcade.commands.literal
-import net.casual.arcade.commands.requiresPlayer
+import net.casual.arcade.commands.utils.argument
+import net.casual.arcade.commands.utils.literal
+import net.casual.arcade.commands.utils.requiresPlayer
 import net.casual.arcade.events.GlobalEventHandler
 import net.casual.arcade.events.server.player.PlayerChatEvent
 import net.casual.arcade.events.server.player.PlayerSystemMessageEvent

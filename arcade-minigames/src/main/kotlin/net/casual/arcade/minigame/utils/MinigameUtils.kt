@@ -11,9 +11,8 @@ import com.mojang.brigadier.builder.ArgumentBuilder
 import com.mojang.brigadier.exceptions.DynamicCommandExceptionType
 import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet
 import kotlinx.coroutines.*
-import net.casual.arcade.commands.hasPermission
-import net.casual.arcade.commands.requiresPermission
-import net.casual.arcade.commands.requiresPlayerOr
+import net.casual.arcade.commands.utils.hasPermission
+import net.casual.arcade.commands.utils.requiresPlayerOr
 import net.casual.arcade.events.EventListener
 import net.casual.arcade.events.EventListenerHandle
 import net.casual.arcade.events.GlobalEventHandler
@@ -47,7 +46,6 @@ import net.minecraft.core.BlockPos
 import net.minecraft.network.chat.Component
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.server.level.ServerPlayer
-import net.minecraft.server.permissions.Permission
 import net.minecraft.server.permissions.PermissionLevel
 import net.minecraft.world.scores.PlayerTeam
 import org.jetbrains.annotations.ApiStatus.Internal
@@ -162,7 +160,7 @@ public object MinigameUtils {
     ): T {
         return this.requiresPlayerOr(
             { player -> player.isMinigameAdminOrHasPermission(level) },
-            { supplier -> supplier.permissions().hasPermission(Permission.HasCommandLevel(level)) }
+            { context -> context.permissionLevel().isEqualOrHigherThan(level) }
         )
     }
 

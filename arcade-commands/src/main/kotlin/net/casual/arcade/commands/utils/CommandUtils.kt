@@ -2,7 +2,7 @@
  * Copyright (c) 2024 senseiwells
  * Licensed under the MIT License. See LICENSE file in the project root for details.
  */
-package net.casual.arcade.commands
+package net.casual.arcade.commands.utils
 
 import com.mojang.brigadier.Command
 import com.mojang.brigadier.CommandDispatcher
@@ -13,15 +13,15 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder
 import com.mojang.brigadier.builder.RequiredArgumentBuilder
 import com.mojang.brigadier.context.CommandContext
 import com.mojang.brigadier.tree.LiteralCommandNode
+import net.casual.arcade.commands.CommandTree
 import net.casual.arcade.commands.mixins.CommandBoxAccessor
 import net.casual.arcade.commands.mixins.ParseBoxResultAccessor
-import net.casual.arcade.commands.requirements.PlayerCommandRequirement
 import net.casual.arcade.events.server.ServerRegisterCommandEvent
 import net.casual.arcade.utils.math.location.Location
 import net.casual.arcade.utils.math.location.LocationWithLevel
 import net.casual.arcade.utils.math.location.asLocation
+import net.fabricmc.fabric.api.permission.v1.PermissionContext
 import net.fabricmc.fabric.api.permission.v1.PermissionPredicates
-import net.fabricmc.fabric.impl.permission.FabricPermissionCommandCheck
 import net.minecraft.commands.CommandBox
 import net.minecraft.commands.CommandSourceStack
 import net.minecraft.commands.Commands
@@ -38,7 +38,6 @@ import net.minecraft.server.permissions.Permission
 import net.minecraft.server.permissions.Permission.HasCommandLevel
 import net.minecraft.server.permissions.PermissionCheck
 import net.minecraft.server.permissions.PermissionLevel
-import net.minecraft.server.permissions.PermissionSetSupplier
 import java.util.function.Supplier
 
 public val CommandSourceStack.location: Location
@@ -143,9 +142,9 @@ public inline fun <reified E: Enum<E>, S, T: ArgumentBuilder<S, T>> ArgumentBuil
 }
 
 public fun <T: ArgumentBuilder<CommandSourceStack, T>> ArgumentBuilder<CommandSourceStack, T>.requiresPermission(
-    permission: PermissionLevel
+    level: PermissionLevel
 ): T {
-    return this.requires(Commands.hasPermission(PermissionCheck.Require(HasCommandLevel(permission))))
+    return this.requiresPermission(HasCommandLevel(level))
 }
 
 public fun <T: ArgumentBuilder<CommandSourceStack, T>> ArgumentBuilder<CommandSourceStack, T>.requiresPermission(
@@ -155,9 +154,10 @@ public fun <T: ArgumentBuilder<CommandSourceStack, T>> ArgumentBuilder<CommandSo
 }
 
 public fun <T: ArgumentBuilder<CommandSourceStack, T>> ArgumentBuilder<CommandSourceStack, T>.requiresPermission(
-    permission: Identifier
+    permission: Identifier,
+    fallback: Boolean = false
 ): T {
-    return this.requires(PermissionPredicates.require(permission))
+    return this.requires(PermissionPredicates.require(permission, fallback))
 }
 
 public fun <T: ArgumentBuilder<CommandSourceStack, T>> ArgumentBuilder<CommandSourceStack, T>.requiresPermission(
@@ -167,39 +167,40 @@ public fun <T: ArgumentBuilder<CommandSourceStack, T>> ArgumentBuilder<CommandSo
     return this.requires(PermissionPredicates.require(permission, fallback))
 }
 
-public fun <T: ArgumentBuilder<CommandSourceStack, T>> ArgumentBuilder<CommandSourceStack, T>.requiresPermission(
-    permission: Identifier,
-    fallback: Boolean
-): T {
-    return this.requires(PermissionPredicates.require(permission, fallback))
-}
-
-@Suppress("UnstableApiUsage")
 public fun <T: ArgumentBuilder<CommandSourceStack, T>> ArgumentBuilder<CommandSourceStack, T>.requiresPermissionOr(
     permission: Identifier,
-    fallback: (PermissionSetSupplier) -> Boolean
+    fallback: (PermissionContext) -> Boolean
 ): T {
-    fun checkFallback(obj: Any): Boolean {
-        return obj is PermissionSetSupplier && fallback.invoke(obj)
+    return this.requiresContext { context ->
+        context.checkPermission(permission).orElseGet { fallback.invoke(context) }
     }
-    return this.requires(FabricPermissionCommandCheck(
-        { owner -> owner.checkPermission(permission, checkFallback(owner)) },
-        { supplier -> checkFallback(supplier) }
-    ))
+}
+
+public fun <T: ArgumentBuilder<CommandSourceStack, T>> ArgumentBuilder<CommandSourceStack, T>.requiresContext(
+    fallback: Boolean = false,
+    predicate: (PermissionContext) -> Boolean
+): T {
+    return this.requires(PermissionPredicates.custom(predicate, fallback))
 }
 
 public fun <T: ArgumentBuilder<CommandSourceStack, T>> ArgumentBuilder<CommandSourceStack, T>.requiresPlayer(
     fallback: Boolean = false,
-    predicate: (ServerPlayer) -> Boolean,
+    predicate: (ServerPlayer) -> Boolean
 ): T {
-    return this.requiresPlayerOr(predicate) { fallback }
+    return this.requiresContext(fallback) { context ->
+        val player = context.player
+        if (player != null) predicate.invoke(player) else fallback
+    }
 }
 
 public fun <T: ArgumentBuilder<CommandSourceStack, T>> ArgumentBuilder<CommandSourceStack, T>.requiresPlayerOr(
     predicate: (ServerPlayer) -> Boolean,
-    fallback: (PermissionSetSupplier) -> Boolean
+    fallback: (PermissionContext) -> Boolean
 ): T {
-    return this.requires(PlayerCommandRequirement(predicate, fallback))
+    return this.requiresContext { context ->
+        val player = context.player
+        if (player != null) predicate.invoke(player) else fallback.invoke(context)
+    }
 }
 
 public fun <T> RequiredArgumentBuilder<CommandSourceStack, T>.suggests(
@@ -254,15 +255,6 @@ public fun ServerRegisterCommandEvent.register(vararg commands: CommandTree<Comm
     for (command in commands) {
         command.register(this.dispatcher, this.context)
     }
-}
-
-public fun ParseBox.parseWithPlayer(
-    player: ServerPlayer,
-    command: String,
-    context: ParseContext = ParseContext.of(player)
-): ParseBox.Result {
-    return ScopedValue.where(PlayerCommandRequirement.PLAYER_CONTEXT, player)
-        .call<_, Throwable> { this.parse(command, context) }
 }
 
 internal val ParseBox.Result.parseResults: ParseResults<ParseContext>

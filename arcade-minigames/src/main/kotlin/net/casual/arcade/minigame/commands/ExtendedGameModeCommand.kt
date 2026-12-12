@@ -7,10 +7,10 @@ package net.casual.arcade.minigame.commands
 import com.mojang.brigadier.builder.LiteralArgumentBuilder
 import com.mojang.brigadier.context.CommandContext
 import net.casual.arcade.commands.CommandTree
-import net.casual.arcade.commands.argument
+import net.casual.arcade.commands.utils.argument
 import net.casual.arcade.commands.arguments.EnumArgument
-import net.casual.arcade.commands.requiresPermission
-import net.casual.arcade.commands.success
+import net.casual.arcade.commands.utils.requiresPermission
+import net.casual.arcade.commands.utils.success
 import net.casual.arcade.minigame.gamemode.ExtendedGameMode
 import net.casual.arcade.minigame.gamemode.ExtendedGameMode.Companion.extendedGameMode
 import net.minecraft.commands.CommandBuildContext
