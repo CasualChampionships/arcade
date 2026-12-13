@@ -61,7 +61,8 @@ public object ReplayOptimizerUtils {
         ClientboundChunkBatchFinishedPacket::class.java,
         ClientboundClearDialogPacket::class.java,
         ClientboundShowDialogPacket::class.java,
-        ClientboundTrackedWaypointPacket::class.java
+        ClientboundTrackedWaypointPacket::class.java,
+        ClientboundMountScreenOpenPacket::class.java
     )
     // Set of all chat related packs
     private val CHAT = setOf<Class<out Packet<*>>>(
