@@ -184,6 +184,8 @@ public abstract class ReplayRecorder(
             }
             return
         }
+
+        this.writer.onPacket(outgoing)
         if (!this.writer.canRecordPacket(outgoing) || !this.canRecordPacket(outgoing)) {
             return
         }

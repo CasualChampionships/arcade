@@ -67,6 +67,10 @@ public interface ReplayWriter {
 
     }
 
+    public fun onPacket(packet: Packet<*>) {
+
+    }
+
     public fun canRecordPacket(packet: Packet<*>): Boolean {
         return true
     }

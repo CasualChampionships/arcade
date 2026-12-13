@@ -129,6 +129,12 @@ public class FlashbackWriter(
         }
     }
 
+    override fun onPacket(packet: Packet<*>) {
+        if (packet is ClientboundRemoveEntitiesPacket) {
+            this.removePositions(packet)
+        }
+    }
+
     override fun canRecordPacket(packet: Packet<*>): Boolean {
         return !this.recorder.paused && !IGNORED_PACKETS.contains(packet::class.java)
     }
@@ -148,7 +154,6 @@ public class FlashbackWriter(
         val replacement = when (packet) {
             is ClientboundLevelChunkWithLightPacket -> return this.writeCachedChunk(packet, protocol)
             is ClientboundAddEntityPacket -> this.initializePosition(packet)
-            is ClientboundRemoveEntitiesPacket -> this.removePositions(packet)
             is ClientboundEntityPositionSyncPacket -> return this.updatePosition(packet)
             is ClientboundMoveEntityPacket -> return this.updatePosition(packet)
             is ClientboundResourcePackPushPacket -> this.downloadAndWriteResourcePack(packet)
@@ -420,7 +425,7 @@ public class FlashbackWriter(
         return 0
     }
 
-    private fun removePositions(packet: ClientboundRemoveEntitiesPacket): ClientboundRemoveEntitiesPacket {
+    private fun removePositions(packet: ClientboundRemoveEntitiesPacket) {
         this.executor.execute {
             val ids = packet.entityIds
             val dimension = this.currentClientDimension()
@@ -429,7 +434,6 @@ public class FlashbackWriter(
             this.getPositions().keys.removeAll(ids)
             this.types.keys.removeAll(ids)
         }
-        return packet
     }
 
     private fun updatePosition(packet: ClientboundEntityPositionSyncPacket): CompletableFuture<Int?> {
