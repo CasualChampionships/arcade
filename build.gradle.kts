@@ -52,12 +52,15 @@ dependencies {
         if (subproject.path in ignore) {
             continue
         }
+
+        val dependency = project(subproject.path)
+        @Suppress("AvoidDuplicateDependencies")
         if (subproject.path in hidden) {
-            implementation(subproject)
+            implementation(dependency)
         } else {
-            api(subproject)
+            api(dependency)
         }
-        include(subproject)
+        include(dependency)
     }
 }
 
