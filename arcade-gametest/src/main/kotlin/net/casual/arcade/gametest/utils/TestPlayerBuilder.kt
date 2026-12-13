@@ -78,7 +78,6 @@ public class TestPlayerBuilder<T: TestFakePlayer> internal constructor(
         return this
     }
 
-
     public suspend fun spawn(): T {
         val player = this.join()
         player.setGameMode(this.gameMode)

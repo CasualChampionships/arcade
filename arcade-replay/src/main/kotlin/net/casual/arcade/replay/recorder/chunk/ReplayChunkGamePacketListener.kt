@@ -5,6 +5,7 @@
 package net.casual.arcade.replay.recorder.chunk
 
 import io.netty.channel.ChannelFutureListener
+import net.casual.arcade.replay.util.endNetworkingSession
 import net.minecraft.network.Connection
 import net.minecraft.network.protocol.Packet
 import net.minecraft.server.level.ServerPlayer
@@ -21,6 +22,10 @@ public class ReplayChunkGamePacketListener(
     player,
     CommonListenerCookie.createInitial(recorder.profile, false)
 ) {
+    init {
+        this.endNetworkingSession()
+    }
+
     override fun send(packet: Packet<*>, sendListener: ChannelFutureListener?) {
         this.recorder.record(packet)
     }

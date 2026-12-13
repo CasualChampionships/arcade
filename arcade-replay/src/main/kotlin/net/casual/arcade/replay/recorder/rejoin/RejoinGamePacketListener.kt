@@ -5,6 +5,7 @@
 package net.casual.arcade.replay.recorder.rejoin
 
 import io.netty.channel.ChannelFutureListener
+import net.casual.arcade.replay.util.endNetworkingSession
 import net.casual.arcade.utils.ArcadeUtils
 import net.casual.arcade.utils.player.server
 import net.minecraft.network.Connection
@@ -21,6 +22,10 @@ public class RejoinGamePacketListener(
     // mods like sending packets DURING the construction, *cough* syncmatica *cough*
     private val replay: RejoinedReplayPlayer
         get() = this.player as RejoinedReplayPlayer
+
+    init {
+        this.endNetworkingSession()
+    }
 
     override fun send(packet: Packet<*>, sendListener: ChannelFutureListener?) {
         try {

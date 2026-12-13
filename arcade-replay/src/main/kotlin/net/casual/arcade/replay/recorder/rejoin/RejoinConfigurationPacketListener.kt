@@ -6,6 +6,7 @@ package net.casual.arcade.replay.recorder.rejoin
 
 import io.netty.channel.ChannelFutureListener
 import net.casual.arcade.replay.mixins.rejoin.ServerConfigurationPacketListenerImplAccessor
+import net.casual.arcade.replay.util.endNetworkingSession
 import net.casual.arcade.utils.ArcadeUtils
 import net.casual.arcade.utils.player.server
 import net.minecraft.network.Connection
@@ -27,6 +28,10 @@ public class RejoinConfigurationPacketListener(
         get() = (this as ServerConfigurationPacketListenerImplAccessor).arcade_getTasks()
 
     private var handledPong = false
+
+    init {
+        this.endNetworkingSession()
+    }
 
     override fun startConfiguration() {
         super.startConfiguration()
