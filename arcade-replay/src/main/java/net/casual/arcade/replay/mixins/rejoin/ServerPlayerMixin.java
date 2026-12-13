@@ -6,6 +6,7 @@ package net.casual.arcade.replay.mixins.rejoin;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import net.casual.arcade.replay.recorder.chunk.ReplayChunkPlayer;
 import net.casual.arcade.replay.recorder.rejoin.RejoinedReplayPlayer;
 import net.minecraft.server.PlayerAdvancements;
 import net.minecraft.server.level.ServerPlayer;
@@ -23,8 +24,8 @@ public class ServerPlayerMixin {
         )
     )
     private PlayerAdvancements shouldUpdateAdvancements(PlayerList instance, ServerPlayer player, Operation<PlayerAdvancements> original) {
-        if (player instanceof RejoinedReplayPlayer) {
-            return player.getAdvancements();
+        if (player instanceof RejoinedReplayPlayer || player instanceof ReplayChunkPlayer) {
+            return null;
         }
         return original.call(instance, player);
     }

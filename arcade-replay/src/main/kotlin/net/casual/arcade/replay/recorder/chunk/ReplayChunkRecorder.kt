@@ -43,7 +43,6 @@ import net.minecraft.network.protocol.game.ClientboundSetChunkCacheRadiusPacket
 import net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket
 import net.minecraft.network.protocol.game.ClientboundUpdateMobEffectPacket
 import net.minecraft.server.TickTask
-import net.minecraft.server.level.ClientInformation
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.effect.MobEffectInstance
@@ -78,7 +77,7 @@ public class ReplayChunkRecorder internal constructor(
     path: Path,
 ): ReplayRecorder(chunks.level.server, PROFILE, settings, format, path), ChunkSender {
     private val dummy by lazy {
-        val player = ServerPlayer(this.server, this.chunks.level, PROFILE, ClientInformation.createDefault())
+        val player = ReplayChunkPlayer(this.chunks.level, PROFILE)
         ReplayChunkGamePacketListener(this, player, this.connection)
         player
     }
