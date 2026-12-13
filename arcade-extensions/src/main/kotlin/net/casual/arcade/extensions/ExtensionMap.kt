@@ -4,13 +4,13 @@
  */
 package net.casual.arcade.extensions
 
-import it.unimi.dsi.fastutil.objects.Reference2ObjectLinkedOpenHashMap
+import it.unimi.dsi.fastutil.objects.Reference2ObjectArrayMap
 
 /**
  * This class keeps a map of all [Extension]s
  */
 public class ExtensionMap {
-    private val extensions = Reference2ObjectLinkedOpenHashMap<Class<out Extension>, Extension>()
+    private val extensions = Reference2ObjectArrayMap<Class<out Extension>, Extension>(4)
 
     public fun add(extension: Extension) {
         this.extensions[extension::class.java] = extension

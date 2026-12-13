@@ -11,6 +11,7 @@
     "BlockDisplayAccessor",
     "DisplayAccessor",
     "EntityAccessor",
+    "EntityMixin",
     "InteractionAccessor",
     "ItemDisplayAccessor",
     "LivingEntityAccessor",

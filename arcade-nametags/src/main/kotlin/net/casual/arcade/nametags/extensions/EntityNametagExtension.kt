@@ -32,7 +32,7 @@ import org.jetbrains.annotations.ApiStatus.Internal
 import net.casual.arcade.utils.ClientboundSetPassengersPacket as createSetPassengersPacket
 
 public class EntityNametagExtension(entity: Entity): EntityExtension(entity) {
-    private val attachment = lazy { this.entity.createVirtualEntityAttachment(::NametagVirtualEntityAttachment) }
+    private var attachment: NametagVirtualEntityAttachment? = null
 
     private var mount: VirtualEntity? = null
 
@@ -41,22 +41,15 @@ public class EntityNametagExtension(entity: Entity): EntityExtension(entity) {
     }
 
     public fun remove(nametag: Nametag) {
-        if (this.attachment.isInitialized()) {
-            this.getAttachment().detach(nametag)
-        }
+        this.attachment?.detach(nametag)
     }
 
     public fun removeAll() {
-        if (this.attachment.isInitialized()) {
-            this.getAttachment().detachAll()
-        }
+        this.attachment?.detachAll()
     }
 
     public fun all(): Collection<Nametag> {
-        if (this.attachment.isInitialized()) {
-            return this.getAttachment().getNametags()
-        }
-        return listOf()
+        return this.attachment?.getNametags() ?: listOf()
     }
 
     @Experimental
@@ -76,10 +69,7 @@ public class EntityNametagExtension(entity: Entity): EntityExtension(entity) {
         reason: EntityTransferReason,
         delayed: DelayedActions
     ): Extension {
-        if (!this.attachment.isInitialized()) {
-            return EntityNametagExtension(entity)
-        }
-        val old = this.getAttachment()
+        val old = this.attachment ?: return EntityNametagExtension(entity)
         val entities = old.getNametagEntities()
         val extension = EntityNametagExtension(entity)
         val attachment = extension.getAttachment()
@@ -92,19 +82,20 @@ public class EntityNametagExtension(entity: Entity): EntityExtension(entity) {
 
     @Internal
     public fun getAttachment(): NametagVirtualEntityAttachment {
-        return this.attachment.value
+        var attachment = this.attachment
+        if (attachment == null) {
+            attachment =  this.entity.createVirtualEntityAttachment(::NametagVirtualEntityAttachment)
+            this.attachment = attachment
+        }
+        return attachment
     }
 
     internal fun sneak() {
-        if (this.attachment.isInitialized()) {
-            this.getAttachment().sneak()
-        }
+        this.attachment?.sneak()
     }
 
     internal fun unsneak() {
-        if (this.attachment.isInitialized()) {
-            this.getAttachment().unsneak()
-        }
+        this.attachment?.unsneak()
     }
 
     internal fun createUpdatePassengersPacket(observer: Observer): ClientboundSetPassengersPacket {
@@ -119,7 +110,7 @@ public class EntityNametagExtension(entity: Entity): EntityExtension(entity) {
         observer: Observer,
         packet: ClientboundSetPassengersPacket
     ): ClientboundSetPassengersPacket {
-        if (!this.attachment.isInitialized() || this.mount != null) {
+        if (this.attachment == null || this.mount != null) {
             return packet
         }
 
@@ -133,10 +124,8 @@ public class EntityNametagExtension(entity: Entity): EntityExtension(entity) {
     }
 
     private fun broadcastUpdatedMount() {
-        if (this.attachment.isInitialized()) {
-            this.attachment.value.observers.broadcast { observer ->
-                observer.send(this.createUpdatePassengersPacket(observer))
-            }
+        this.attachment?.observers?.broadcast { observer ->
+            observer.send(this.createUpdatePassengersPacket(observer))
         }
     }
 

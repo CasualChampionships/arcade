@@ -5,7 +5,6 @@
 package net.casual.arcade.virtual.entity.extensions
 
 import net.casual.arcade.events.GlobalEventHandler
-import net.casual.arcade.events.server.entity.EntityTickEvent
 import net.casual.arcade.events.utils.register
 import net.casual.arcade.extensions.EntityExtension
 import net.casual.arcade.extensions.Extension
@@ -29,7 +28,7 @@ import java.util.function.Consumer
 internal class EntityAttachmentExtension(
     entity: Entity
 ): EntityExtension(entity), AttachmentExtension<EntityAttachmentAnchor> {
-    override val attachments = ArrayList<RootVirtualEntityAttachment>(4)
+    override val attachments = ArrayList<RootVirtualEntityAttachment>()
     override val anchor = EntityAttachmentAnchor(this.entity)
 
     override fun getObservers(): ObserverTracker {
@@ -72,9 +71,6 @@ internal class EntityAttachmentExtension(
         fun registerEvents() {
             GlobalEventHandler.Server.register<EntityExtensionEvent>(priority = 3) {
                 it.addExtension(::EntityAttachmentExtension)
-            }
-            GlobalEventHandler.Server.register<EntityTickEvent> { (entity) ->
-                entity.attachmentExtension.tick()
             }
             GlobalEventHandler.Server.register<ObserverStartObservingEntityEvent> { (observer, entity) ->
                 entity.attachmentExtension.startObserving(observer)
