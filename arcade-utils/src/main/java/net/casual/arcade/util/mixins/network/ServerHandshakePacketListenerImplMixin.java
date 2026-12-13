@@ -6,6 +6,7 @@ package net.casual.arcade.util.mixins.network;
 
 import net.casual.arcade.util.ducks.MutableConnectionAddressHolder;
 import net.minecraft.network.Connection;
+import net.minecraft.network.ServerConnectionDetails;
 import net.minecraft.network.protocol.handshake.ClientIntentionPacket;
 import net.minecraft.server.network.ServerHandshakePacketListenerImpl;
 import org.spongepowered.asm.mixin.Final;
@@ -27,6 +28,7 @@ public class ServerHandshakePacketListenerImplMixin {
         )
     )
     private void onLogin(ClientIntentionPacket packet, boolean transfer, CallbackInfo ci) {
-        ((MutableConnectionAddressHolder) this.connection).arcade_setConnectionAddress(packet.hostName(), packet.port());
+        ServerConnectionDetails details = ServerConnectionDetails.fromIntentPacket(packet);
+        ((MutableConnectionAddressHolder) this.connection).arcade_setConnectionDetails(details);
     }
 }

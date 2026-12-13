@@ -4,9 +4,9 @@
  */
 package net.casual.arcade.util.mixins.network;
 
-import it.unimi.dsi.fastutil.objects.ObjectIntPair;
 import net.casual.arcade.util.ducks.ConnectionAddressHolder;
 import net.minecraft.network.Connection;
+import net.minecraft.network.ServerConnectionDetails;
 import net.minecraft.server.network.ServerCommonPacketListenerImpl;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Final;
@@ -19,7 +19,7 @@ public class ServerCommonPacketListenerImplMixin implements ConnectionAddressHol
 
     @Nullable
     @Override
-    public ObjectIntPair<String> arcade_getConnectionAddress() {
-        return ((ConnectionAddressHolder) this.connection).arcade_getConnectionAddress();
+    public ServerConnectionDetails arcade_getConnectionDetails() {
+        return ((ConnectionAddressHolder) this.connection).arcade_getConnectionDetails();
     }
 }

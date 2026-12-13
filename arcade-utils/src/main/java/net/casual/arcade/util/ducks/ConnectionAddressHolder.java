@@ -4,9 +4,9 @@
  */
 package net.casual.arcade.util.ducks;
 
-import it.unimi.dsi.fastutil.objects.ObjectIntPair;
+import net.minecraft.network.ServerConnectionDetails;
 import org.jetbrains.annotations.Nullable;
 
 public interface ConnectionAddressHolder {
-    @Nullable ObjectIntPair<String> arcade_getConnectionAddress();
+    @Nullable ServerConnectionDetails arcade_getConnectionDetails();
 }

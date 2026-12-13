@@ -4,6 +4,8 @@
  */
 package net.casual.arcade.util.ducks;
 
+import net.minecraft.network.ServerConnectionDetails;
+
 public interface MutableConnectionAddressHolder extends ConnectionAddressHolder {
-    void arcade_setConnectionAddress(String ip, int port);
+    void arcade_setConnectionDetails(ServerConnectionDetails details);
 }

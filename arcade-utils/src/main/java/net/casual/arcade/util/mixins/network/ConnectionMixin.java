@@ -4,26 +4,25 @@
  */
 package net.casual.arcade.util.mixins.network;
 
-import it.unimi.dsi.fastutil.objects.ObjectIntImmutablePair;
-import it.unimi.dsi.fastutil.objects.ObjectIntPair;
 import net.casual.arcade.util.ducks.MutableConnectionAddressHolder;
 import net.minecraft.network.Connection;
+import net.minecraft.network.ServerConnectionDetails;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 
 @Mixin(Connection.class)
 public class ConnectionMixin implements MutableConnectionAddressHolder {
-    @Unique private ObjectIntPair<String> arcade_address = null;
+    @Unique private ServerConnectionDetails arcade_details = null;
 
     @Override
-    public void arcade_setConnectionAddress(String ip, int port) {
-        this.arcade_address = new ObjectIntImmutablePair<>(ip, port);
+    public void arcade_setConnectionDetails(ServerConnectionDetails details) {
+        this.arcade_details = details;
     }
 
     @Nullable
     @Override
-    public ObjectIntPair<String> arcade_getConnectionAddress() {
-        return this.arcade_address;
+    public ServerConnectionDetails arcade_getConnectionDetails() {
+        return this.arcade_details;
     }
 }

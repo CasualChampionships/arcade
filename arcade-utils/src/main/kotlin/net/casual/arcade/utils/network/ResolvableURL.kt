@@ -70,7 +70,7 @@ public sealed interface ResolvableURL {
         }
 
         override fun resolve(connection: ServerCommonPacketListenerImpl): String {
-            val ip = HostIP.get() ?: (connection as ConnectionAddressHolder).arcade_getConnectionAddress()?.key()
+            val ip = HostIP.get() ?: (connection as ConnectionAddressHolder).arcade_getConnectionDetails()?.host()
             val server = (connection as ServerCommonPacketListenerAccessor).arcade_getServer()
             return this.resolve(ip ?: HostIP.LOCALHOST, server)
         }
