@@ -32,7 +32,7 @@ public class EntityMixin {
 
     @Inject(
         method = "tick",
-        at = @At("HEAD")
+        at = @At("TAIL")
     )
     private void onTickPost(CallbackInfo ci) {
         if (!this.level.isClientSide()) {
