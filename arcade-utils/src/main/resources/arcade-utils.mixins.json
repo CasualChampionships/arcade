@@ -35,7 +35,8 @@
     "teams.PlayerTeamMixin",
     "teams.PlayerTeamPackedMixin",
     "teams.ScoreboardMixin",
-    "teams.ServerScoreboardAccessor"
+    "teams.ServerScoreboardAccessor",
+    "teams.WaypointIconMixin"
   ],
   "client": [
     "client.MinecraftMixin"
