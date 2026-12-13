@@ -4,8 +4,7 @@
  */
 package net.casual.arcade.minigame.managers
 
-import com.google.common.collect.HashMultimap
-import com.google.common.collect.Multimap
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet
 import net.casual.arcade.events.server.ServerTickEvent
 import net.casual.arcade.events.server.player.PlayerClientboundPacketEvent
 import net.casual.arcade.events.server.player.PlayerClientboundPacketEvent.Companion.replacePacketRecursively
@@ -43,8 +42,8 @@ import java.util.*
 public class MinigameEffectsManager(
     private val minigame: Minigame
 ) {
-    private var glowingTracker: Multimap<UUID, UUID>? = null
-    private var invisibleTracker: Multimap<UUID, UUID>? = null
+    private var glowingTracker: PairTracker? = null
+    private var invisibleTracker: PairTracker? = null
 
     private var glowing = EntityObserverPredicate.never().toPlayer()
     private var invisible = EntityObserverPredicate.never().toPlayer()
@@ -109,7 +108,7 @@ public class MinigameEffectsManager(
             player.setGlowingTag(!player.hasGlowingTag())
         }
         if (tick) {
-            this.glowingTracker = HashMultimap.create()
+            this.glowingTracker = PairTracker()
         } else {
             this.glowingTracker = null
         }
@@ -128,7 +127,7 @@ public class MinigameEffectsManager(
             player.isInvisible = !player.isInvisible
         }
         if (tick) {
-            this.invisibleTracker = HashMultimap.create()
+            this.invisibleTracker = PairTracker()
         } else {
             this.invisibleTracker = null
         }
@@ -179,39 +178,23 @@ public class MinigameEffectsManager(
 
     private fun tickTrackers() {
         val glowing = this.glowingTracker
-        val players = lazy { this.minigame.players.all }
-        val updated = HashMultimap.create<UUID, UUID>()
-        if (glowing != null) {
-            this.glowingTracker = this.tickTracker(this.glowing, glowing, players, updated)
-        }
         val invisible = this.invisibleTracker
-        if (invisible != null) {
-            this.invisibleTracker = this.tickTracker(this.invisible, invisible, players, updated)
+        if (glowing == null && invisible == null) {
+            return
         }
-    }
-
-    private fun tickTracker(
-        predicate: PlayerObserverPredicate,
-        previous: Multimap<UUID, UUID>,
-        players: Lazy<List<ServerPlayer>>,
-        updated: Multimap<UUID, UUID>
-    ): HashMultimap<UUID, UUID> {
-        val next = HashMultimap.create<UUID, UUID>()
-        for (observee in players.value) {
-            for (observer in players.value) {
-                val bool = predicate.observable(observee, observer)
-                if (bool) {
-                    next.put(observee.uuid, observer.uuid)
-                }
-                if (bool != previous.containsEntry(observee.uuid, observer.uuid)) {
-                    if (!updated.containsEntry(observee.uuid, observer.uuid)) {
-                        this.forceUpdate(observee, observer)
-                        updated.put(observee.uuid, observer.uuid)
-                    }
+        val players = this.minigame.players.all
+        for (observee in players) {
+            for (observer in players) {
+                val pair = (observee.id.toLong() shl 32) or (observer.id.toLong() and 0xFFFFFFFFL)
+                val glowingChanged = glowing != null && glowing.update(pair, this.glowing.observable(observee, observer))
+                val invisibleChanged = invisible != null && invisible.update(pair, this.invisible.observable(observee, observer))
+                if (glowingChanged || invisibleChanged) {
+                    this.forceUpdate(observee, observer)
                 }
             }
         }
-        return next
+        glowing?.swap()
+        invisible?.swap()
     }
 
     private fun updatePlayerFullbright(player: ServerPlayer) {
@@ -270,12 +253,31 @@ public class MinigameEffectsManager(
     ): Byte {
         var modified = flags
         if (this.glowing.observable(observee, observer)) {
-            modified = this.enableFlag(flags, EntityDataSharedFlags.GLOWING)
+            modified = this.enableFlag(modified, EntityDataSharedFlags.GLOWING)
         }
         if (this.invisible.observable(observee, observer)) {
-            modified = this.enableFlag(flags, EntityDataSharedFlags.INVISIBLE)
+            modified = this.enableFlag(modified, EntityDataSharedFlags.INVISIBLE)
         }
         return modified
+    }
+
+    private class PairTracker {
+        private var previous = LongOpenHashSet()
+        private var next = LongOpenHashSet()
+
+        fun update(pair: Long, observable: Boolean): Boolean {
+            if (observable) {
+                this.next.add(pair)
+            }
+            return observable != this.previous.contains(pair)
+        }
+
+        fun swap() {
+            val previous = this.previous
+            this.previous = this.next
+            this.next = previous
+            this.next.clear()
+        }
     }
 
     private companion object {
