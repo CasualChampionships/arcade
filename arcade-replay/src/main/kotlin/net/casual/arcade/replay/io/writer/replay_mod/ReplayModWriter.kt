@@ -68,9 +68,10 @@ public class ReplayModWriter(
         if (packet is ClientboundAddEntityPacket) {
             if (packet.type == EntityTypes.PLAYER) {
                 val uuids = this.meta.players.toMutableSet()
-                uuids.add(packet.uuid.toString())
-                this.meta.players = uuids.toTypedArray()
-                this.saveMeta()
+                if (uuids.add(packet.uuid.toString())) {
+                    this.meta.players = uuids.toTypedArray()
+                    this.saveMeta()
+                }
             }
         }
 
