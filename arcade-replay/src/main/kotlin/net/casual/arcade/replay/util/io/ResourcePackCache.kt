@@ -27,7 +27,11 @@ internal object ResourcePackCache {
 
         val cached = this.cached.resolve(hash)
         if (cached.exists()) {
-            return CompletableFuture.completedFuture(cached.readBytes())
+            return CompletableFuture.supplyAsync(cached::readBytes).whenComplete { _, throwable ->
+                if (throwable != null) {
+                    ArcadeUtils.logger.error("Failed to read cached resource pack $hash", throwable)
+                }
+            }
         }
 
         val pending = CompletableFuture<ByteArray>()
