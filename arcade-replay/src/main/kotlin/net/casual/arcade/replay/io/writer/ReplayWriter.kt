@@ -80,7 +80,7 @@ public interface ReplayWriter {
         protocol: ProtocolInfo<*>,
         timestamp: Duration,
         offThread: Boolean
-    ): CompletableFuture<Int?>
+    )
 
     public fun writePlayer(player: ServerPlayer, packets: Collection<Packet<*>>) {
         for (packet in packets) {

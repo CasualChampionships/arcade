@@ -64,7 +64,7 @@ public class ReplayModWriter(
         protocol: ProtocolInfo<*>,
         timestamp: Duration,
         offThread: Boolean
-    ): CompletableFuture<Int?> {
+    ) {
         if (packet is ClientboundAddEntityPacket) {
             if (packet.type == EntityTypes.PLAYER) {
                 val uuids = this.meta.players.toMutableSet()
@@ -79,9 +79,16 @@ public class ReplayModWriter(
             else -> packet
         }
 
-        return CompletableFuture.supplyAsync({
-            this.writePacketSync(replacement, protocol, timestamp, offThread)
-        }, this.executor)
+        this.executor.execute {
+            try {
+                val bytes = this.writePacketSync(replacement, protocol, timestamp, offThread)
+                if (bytes != null) {
+                    this.recorder.onPacketWritten(packet, bytes)
+                }
+            } catch (e: Exception) {
+                LOGGER.error("Failed to write packet", e)
+            }
+        }
     }
 
     override fun writeMarker(marker: ReplayMarker) {

@@ -144,11 +144,11 @@ public class FlashbackWriter(
         protocol: ProtocolInfo<*>,
         timestamp: Duration,
         offThread: Boolean
-    ): CompletableFuture<Int?> {
+    ) {
         val action = when (protocol.id()) {
             ConnectionProtocol.PLAY -> FlashbackAction.GamePacket
             ConnectionProtocol.CONFIGURATION -> FlashbackAction.ConfigurationPacket
-            else -> return CompletableFuture.completedFuture(null)
+            else -> return
         }
 
         val replacement = when (packet) {
@@ -158,13 +158,13 @@ public class FlashbackWriter(
             is ClientboundMoveEntityPacket -> return this.updatePosition(packet)
             is ClientboundResourcePackPushPacket -> this.downloadAndWriteResourcePack(packet)
             is ClientboundCustomPayloadPacket -> when (val payload = packet.payload) {
-                is VoicechatPayload -> return this.writeVoicechat(payload)
+                is VoicechatPayload -> return this.writeVoicechat(packet, payload)
                 else -> packet
             }
             else -> packet
         }
 
-        return this.writeActionAsync(action) { buf ->
+        this.writePacketActionAsync(action, packet) { buf ->
             this.writePacketSync(buf, replacement, protocol, offThread)
         }
     }
@@ -276,9 +276,9 @@ public class FlashbackWriter(
     private fun writeCachedChunk(
         packet: ClientboundLevelChunkWithLightPacket,
         protocol: ProtocolInfo<*>
-    ): CompletableFuture<Int?> {
+    ) {
         val dimension = this.recorder.level.dimension()
-        return this.writeActionAsync(FlashbackAction.CacheChunk) { buf ->
+        this.writePacketActionAsync(FlashbackAction.CacheChunk, packet) { buf ->
             val identity = ChunkPacketIdentity.of(packet)
             var index = this.chunks.getInt(identity)
             var size = -buf.writerIndex()
@@ -306,15 +306,28 @@ public class FlashbackWriter(
         }
     }
 
-    private fun <T> writeActionAsync(
+    private fun writeActionAsync(action: FlashbackAction, block: (RegistryFriendlyByteBuf) -> Unit) {
+        this.executor.execute {
+            try {
+                this.writer.writeAction(action, block)
+            } catch (e: Exception) {
+                LOGGER.error("Something went wrong writing action $action", e)
+            }
+        }
+    }
+
+    private fun writePacketActionAsync(
         action: FlashbackAction,
-        block: (RegistryFriendlyByteBuf) -> T
-    ): CompletableFuture<T> {
-        return CompletableFuture.supplyAsync({
-            this.writer.writeAction(action, block)
-        }, this.executor).exceptionally { e ->
-            LOGGER.error("Something went wrong writing action $action", e)
-            null
+        packet: Packet<*>,
+        block: (RegistryFriendlyByteBuf) -> Int
+    ) {
+        this.executor.execute {
+            try {
+                val bytes = this.writer.writeAction(action, block)
+                this.recorder.onPacketWritten(packet, bytes)
+            } catch (e: Exception) {
+                LOGGER.error("Something went wrong writing action $action", e)
+            }
         }
     }
 
@@ -436,8 +449,9 @@ public class FlashbackWriter(
         }
     }
 
-    private fun updatePosition(packet: ClientboundEntityPositionSyncPacket): CompletableFuture<Int?> {
+    private fun updatePosition(packet: ClientboundEntityPositionSyncPacket) {
         this.executor.execute {
+            this.recorder.onPacketWritten(packet, ExactEntityPosition.size())
             val rotation = Vec2(packet.xRot, packet.yRot)
             val positions = this.getPositions()
             val position = positions.getOrPut(packet.id) {
@@ -449,11 +463,11 @@ public class FlashbackWriter(
             position.move(packet.position, rotation, packet.yRot, packet.onGround)
             this.markMoving(packet.id)
         }
-        return CompletableFuture.completedFuture(ExactEntityPosition.size())
     }
 
-    private fun updatePosition(packet: ClientboundMoveEntityPacket): CompletableFuture<Int?> {
+    private fun updatePosition(packet: ClientboundMoveEntityPacket) {
         this.executor.execute {
+            this.recorder.onPacketWritten(packet, ExactEntityPosition.size())
             val id = (packet as ClientboundMoveEntityPacketAccessor).arcade_getEntityId()
             val position = this.getPositions().get(id) ?: return@execute
             val rotation = if (packet.hasRotation()) Vec2(packet.xRot, packet.yRot) else null
@@ -466,7 +480,6 @@ public class FlashbackWriter(
             }
             this.markMoving(id)
         }
-        return CompletableFuture.completedFuture(ExactEntityPosition.size())
     }
 
     private fun markMoving(id: Int) {
@@ -515,8 +528,8 @@ public class FlashbackWriter(
         return this.recorder.level.getSpoofedOrRealDimension()
     }
 
-    private fun writeVoicechat(payload: VoicechatPayload): CompletableFuture<Int?> {
-        return this.writeActionAsync(this.getActionForVoicechatPayload(payload)) { buf ->
+    private fun writeVoicechat(packet: Packet<*>, payload: VoicechatPayload) {
+        this.writePacketActionAsync(this.getActionForVoicechatPayload(payload), packet) { buf ->
             val start = buf.writerIndex()
             payload.record(buf)
             buf.writerIndex() - start

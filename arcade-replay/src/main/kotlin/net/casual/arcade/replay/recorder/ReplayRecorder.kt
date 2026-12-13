@@ -68,7 +68,6 @@ import kotlin.time.Instant
  * @see ReplayPlayerRecorder
  * @see ReplayChunkRecorder
  */
-@OptIn(ExperimentalTime::class)
 public abstract class ReplayRecorder(
     public val server: MinecraftServer,
     public val profile: GameProfile,
@@ -195,12 +194,7 @@ public abstract class ReplayRecorder(
         this.currentRecordingLength = timestamp
 
         this.runPreAutomaticInitialization()
-        this.writer.writePacket(outgoing, protocol, timestamp, !safe).thenApply { bytes ->
-            if (this.settings.debug && bytes != null) {
-                val type = outgoing.getDebugName()
-                this.packets.getOrPut(type) { DebugPacketData(type, 0, 0) }.increment(bytes)
-            }
-        }
+        this.writer.writePacket(outgoing, protocol, timestamp, !safe)
         this.runPostAutomaticInitialization(outgoing)
     }
 
@@ -578,9 +572,20 @@ public abstract class ReplayRecorder(
      */
     @Internal
     public fun getDebugPacketData(): String {
-        return this.packets.values
-            .sortedByDescending { it.size }
+        val packets = synchronized(this.packets) {
+            this.packets.values.map(DebugPacketData::copy)
+        }
+        return packets.sortedByDescending { it.size }
             .joinToString(separator = "\n", transform = DebugPacketData::format)
+    }
+
+    internal fun onPacketWritten(packet: Packet<*>, bytes: Int) {
+        if (this.settings.debug) {
+            val type = packet.getDebugName()
+            synchronized(this.packets) {
+                this.packets.getOrPut(type) { DebugPacketData(type, 0, 0) }.increment(bytes)
+            }
+        }
     }
 
     /**
