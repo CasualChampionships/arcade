@@ -214,7 +214,7 @@ public object ReplayChunkRecorders {
     ) {
         this.remove(recorder)
         this.closing.add(recorder)
-        future.thenRunAsync({
+        future.whenCompleteAsync({ _, _ ->
             this.closing.remove(recorder)
         }, server)
     }

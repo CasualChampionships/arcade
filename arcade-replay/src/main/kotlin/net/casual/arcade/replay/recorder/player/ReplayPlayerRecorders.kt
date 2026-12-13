@@ -234,7 +234,7 @@ public object ReplayPlayerRecorders {
     internal fun close(server: MinecraftServer, recorder: ReplayPlayerRecorder, future: CompletableFuture<Long>) {
         this.removeRecorder(recorder)
         this.closing.add(recorder)
-        future.thenRunAsync({
+        future.whenCompleteAsync({ _, _ ->
             this.closing.remove(recorder)
         }, server)
     }
