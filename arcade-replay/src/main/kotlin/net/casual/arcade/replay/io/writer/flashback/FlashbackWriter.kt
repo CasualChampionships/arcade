@@ -91,10 +91,10 @@ public class FlashbackWriter(
     }
 
     override fun tick() {
-        this.writeEntityMovement()
         if (this.recorder.paused) {
             return
         }
+        this.writeEntityMovement()
 
         val previous = this.dimension
         this.dimension = this.recorder.level.dimension()
