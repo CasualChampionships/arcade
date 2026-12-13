@@ -16,4 +16,9 @@ public class CounterOutputStream(
         super.write(b)
         this.bytes.increment()
     }
+
+    override fun write(b: ByteArray, off: Int, len: Int) {
+        this.out.write(b, off, len)
+        this.bytes.add(len.toLong())
+    }
 }
