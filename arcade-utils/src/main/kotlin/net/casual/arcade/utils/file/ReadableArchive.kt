@@ -10,6 +10,7 @@ import com.mojang.serialization.JsonOps
 import kotlinx.io.files.FileNotFoundException
 import net.casual.arcade.utils.JsonUtils
 import net.casual.arcade.utils.serialization.createSerializationContext
+import net.minecraft.core.HolderGetter
 import net.minecraft.core.HolderLookup
 import net.minecraft.server.MinecraftServer
 import java.io.InputStream
@@ -64,7 +65,7 @@ public interface ReadableArchive: AutoCloseable {
             }
         }
 
-        public fun <A: Any> ReadableArchive.parseJson(path: String, decoder: Decoder<A>, lookup: HolderLookup.Provider? = null): Result<A> {
+        public fun <A: Any> ReadableArchive.parseJson(path: String, decoder: Decoder<A>, lookup: HolderGetter.Provider? = null): Result<A> {
             return this.parse(path, decoder) {
                 Dynamic(lookup.createSerializationContext(JsonOps.INSTANCE), JsonUtils.decodeRaw(it.reader()))
             }
