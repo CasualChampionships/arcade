@@ -8,6 +8,8 @@ import net.casual.arcade.commands.utils.literal
 import net.casual.arcade.guis.utils.SlotInteractAction
 import net.casual.arcade.guis.inventory.VirtualInventory
 import net.casual.arcade.guis.utils.setCustomInventory
+import net.casual.arcade.tests.manual.guis.TestContainerGui
+import net.casual.arcade.utils.ItemUtils.named
 import net.minecraft.commands.CommandBuildContext
 import net.minecraft.commands.CommandSourceStack
 import net.minecraft.world.item.ItemStack
@@ -33,6 +35,8 @@ object CustomInventoryCommand: CommandTree<CommandSourceStack> {
             }
             true
         }
+        inventory.setSlot(4, Items.WOOL.blue.named("Open Gui"), click = { TestContainerGui(player).open() })
+        inventory.setSlot(5, Items.WOOL.red.named("Open Inventory Overriding Gui"), click = { TestContainerGui(player, true).open() })
         inventory.setDefaultInteractHandler { _ ->
             false
         }

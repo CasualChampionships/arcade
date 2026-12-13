@@ -89,9 +89,8 @@ internal object CustomInventoryEvents {
         val (player, all) = event
         val inventory = player.inventory
         if (inventory is VirtualInventory) {
-            if (inventory.interact(inventory.selectedSlot, SlotInteractAction.Drop(all))) {
-                event.cancel()
-            }
+            inventory.interact(inventory.selectedSlot, SlotInteractAction.Drop(all))
+            event.cancel()
         }
     }
 
@@ -99,9 +98,8 @@ internal object CustomInventoryEvents {
         val (player) = event
         val inventory = player.inventory
         if (inventory is VirtualInventory) {
-            if (inventory.interact(inventory.selectedSlot, SlotInteractAction.SwapOffhand)) {
-                event.cancel()
-            }
+            inventory.interact(inventory.selectedSlot, SlotInteractAction.SwapOffhand)
+            event.cancel()
         }
     }
 

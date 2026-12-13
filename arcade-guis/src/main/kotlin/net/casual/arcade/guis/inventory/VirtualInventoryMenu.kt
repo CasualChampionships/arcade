@@ -5,6 +5,8 @@
 package net.casual.arcade.guis.inventory
 
 import net.casual.arcade.guis.utils.SlotClickAction
+import net.casual.arcade.guis.utils.invalidateRemoteCarried
+import net.casual.arcade.guis.utils.invalidateRemoteSlots
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.item.ItemStack
@@ -18,9 +20,15 @@ public open class VirtualInventoryMenu(
     }
 
     override fun click(slot: Int, action: SlotClickAction): Boolean {
-        this.inventory().click(slot, action)
-        // TODO: Optimize this
-        this.sendAllDataToRemote()
+        val target = this.slots.getOrNull(slot)
+        if (target != null && target.container === this.inventory()) {
+            this.inventory().click(target.containerSlot, action)
+        }
+        if (this.owner().containerMenu !== this) {
+            this.resumeRemoteUpdates()
+            this.invalidateRemoteSlots()
+            this.invalidateRemoteCarried()
+        }
         return true
     }
 

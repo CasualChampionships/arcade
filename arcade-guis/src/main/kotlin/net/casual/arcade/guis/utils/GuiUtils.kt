@@ -25,6 +25,10 @@ public fun AbstractContainerMenu.invalidateRemoteSlots() {
     }
 }
 
+public fun AbstractContainerMenu.invalidateRemoteCarried() {
+    this.setRemoteCarried(NotAHashedStack)
+}
+
 public fun Gui.ensureMatchingPlayer(other: Gui?) {
     require(other == null || this.player == other.player) { "Mismatching gui players!" }
 }
