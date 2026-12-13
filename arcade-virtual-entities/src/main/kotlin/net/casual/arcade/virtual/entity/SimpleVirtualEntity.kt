@@ -59,6 +59,7 @@ public open class SimpleVirtualEntity(
     private var lastSyncedPos: Vec3? = null
     private var lastSyncedRot: Vec2? = null
     private var lastSyncedHeadRot: Float? = null
+    private var wasPassenger = false
 
     /**
      * The entity data for this virtual entity.
@@ -161,10 +162,12 @@ public open class SimpleVirtualEntity(
                 this.lastSyncedRot = currentRot
             }
             this.sendDirtyHeadRotation(currentHeadRot)
+            this.wasPassenger = true
             return
         }
 
-        if (this.syncExactLocation) {
+        if (this.syncExactLocation || this.wasPassenger) {
+            this.wasPassenger = false
             this.observers.broadcast(
                 ClientboundEntityPositionSyncPacket(this.id, PositionPath.of(current.position), current.yRot, current.xRot, currentHeadRot, false)
             )
@@ -201,6 +204,7 @@ public open class SimpleVirtualEntity(
         val packet = VirtualEntityPacketUtils.createHeadRotationPacket(this.id, previousHeadRot, yHeadRot)
         if (packet != null) {
             this.observers.broadcast(packet)
+            this.lastSyncedHeadRot = yHeadRot
         }
     }
 

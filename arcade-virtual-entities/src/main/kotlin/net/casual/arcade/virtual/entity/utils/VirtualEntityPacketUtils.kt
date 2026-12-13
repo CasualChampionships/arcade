@@ -23,9 +23,6 @@ public object VirtualEntityPacketUtils {
     private val POS_TOLERANCE = ServerEntityAccessor.accessToleranceLevelPosition()
     private val ROT_TOLERANCE = ServerEntityAccessor.accessToleranceLevelRotation()
 
-    // TODO: This doesn't match up with ServerEntity's logic anymore.
-    //   They have additional logic for ItemEntity's as well as for
-    //   position stepping which we don't yet support.
     public fun createMovePacket(
         id: Int,
         oldPos: Vec3,
@@ -34,30 +31,23 @@ public object VirtualEntityPacketUtils {
         newRot: Vec2,
         newHeadRot: Float
     ): Packet<*>? {
+        val newXRot = Mth.packDegrees(newRot.x)
+        val newYRot = Mth.packDegrees(newRot.y)
+        val shouldSendRotation = abs(newYRot - Mth.packDegrees(oldRot.y)) >= ROT_TOLERANCE
+            || abs(newXRot - Mth.packDegrees(oldRot.x)) >= ROT_TOLERANCE
+
         val codec = VecDeltaCodec()
         codec.base = oldPos
+        if (codec.delta(newPos).lengthSqr() < POS_TOLERANCE) {
+            return if (shouldSendRotation) ClientboundMoveEntityPacket.Rot(id, newYRot, newXRot, false) else null
+        }
 
         val delta = codec.tryEncode(newPos)
             ?: return ClientboundEntityPositionSyncPacket(id, PositionPath.of(newPos), newRot.y, newRot.x, newHeadRot, false)
-
-        val oldXRot = Mth.packDegrees(oldRot.x)
-        val oldYRot = Mth.packDegrees(oldRot.y)
-        val newXRot = Mth.packDegrees(newRot.x)
-        val newYRot = Mth.packDegrees(newRot.y)
-
-        val shouldSendPosition = codec.delta(newPos).lengthSqr() >= POS_TOLERANCE
-        val shouldSendRotation = abs(newYRot - oldYRot) >= ROT_TOLERANCE || abs(newXRot - oldXRot) >= ROT_TOLERANCE
-
-        if (shouldSendPosition && shouldSendRotation) {
+        if (shouldSendRotation) {
             return ClientboundMoveEntityPacket.PosRot(id, delta, newYRot, newXRot, false)
         }
-        if (shouldSendPosition) {
-            return ClientboundMoveEntityPacket.Pos(id, delta, false)
-        }
-        if (shouldSendRotation) {
-            return ClientboundMoveEntityPacket.Pos(id, delta, false)
-        }
-        return null
+        return ClientboundMoveEntityPacket.Pos(id, delta, false)
     }
 
     public fun createRotationPacket(id: Int, oldRot: Vec2, newRot: Vec2): ClientboundMoveEntityPacket.Rot? {
