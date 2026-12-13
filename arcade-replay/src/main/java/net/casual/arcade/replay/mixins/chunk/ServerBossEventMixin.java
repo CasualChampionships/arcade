@@ -85,8 +85,10 @@ public abstract class ServerBossEventMixin extends BossEvent implements ReplayCh
 
     @Override
     public void addRecorder(@NotNull ReplayChunkRecorder recorder) {
-        if (this.arcade_recorders.add(recorder) && this.visible) {
-            recorder.record(ClientboundBossEventPacket.createAddPacket(this));
+        if (this.arcade_recorders.add(recorder)) {
+            if (this.visible) {
+                recorder.record(ClientboundBossEventPacket.createAddPacket(this));
+            }
             recorder.addRecordable(this);
         }
     }
@@ -100,8 +102,10 @@ public abstract class ServerBossEventMixin extends BossEvent implements ReplayCh
 
     @Override
     public void removeRecorder(@NotNull ReplayChunkRecorder recorder) {
-        if (this.arcade_recorders.remove(recorder) && this.visible) {
-            recorder.record(ClientboundBossEventPacket.createRemovePacket(this.getId()));
+        if (this.arcade_recorders.remove(recorder)) {
+            if (this.visible) {
+                recorder.record(ClientboundBossEventPacket.createRemovePacket(this.getId()));
+            }
             recorder.removeRecordable(this);
         }
     }
