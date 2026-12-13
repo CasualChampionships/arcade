@@ -13,12 +13,21 @@
   "license": "MIT",
   "icon": "assets/icon.png",
   "environment": "*",
+  "entrypoints": {
+    "main": [
+      {
+        "adapter": "kotlin",
+        "value": "net.casual.arcade.events.server.ArcadeServerEvents"
+      }
+    ]
+  },
   "mixins": [
     "arcade-events-server.mixins.json"
   ],
   "depends": {
     "minecraft": "${minecraft_dependency}",
     "fabricloader": ">=${fabric_loader_dependency}",
+    "fabric-api": ">=${fabric_api_dependency}",
     "fabric-language-kotlin": ">=${fabric_kotlin_dependency}"
   },
   "custom": {

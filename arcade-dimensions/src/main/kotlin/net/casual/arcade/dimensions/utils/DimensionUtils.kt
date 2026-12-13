@@ -297,8 +297,8 @@ private fun MinecraftServer.unloadCustomLevel(level: CustomLevel, save: Boolean)
             level.save(null, flush = true, skip = false)
         }
 
-        level.close()
         ServerLevelEvents.UNLOAD.invoker().onLevelUnload(this, level)
+        level.close()
         return true
     }
     return false

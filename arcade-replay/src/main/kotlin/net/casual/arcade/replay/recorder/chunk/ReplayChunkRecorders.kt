@@ -8,6 +8,7 @@ import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet
 import net.casual.arcade.events.GlobalEventHandler
 import net.casual.arcade.events.server.ServerStopEvent
 import net.casual.arcade.events.server.ServerTickEvent
+import net.casual.arcade.events.server.level.LevelUnloadEvent
 import net.casual.arcade.events.utils.register
 import net.casual.arcade.replay.io.ReplayFormat
 import net.casual.arcade.replay.recorder.ReplayRecorder
@@ -200,6 +201,13 @@ public object ReplayChunkRecorders {
         }
         GlobalEventHandler.Server.register<ServerTickEvent> {
             this.recorders.values.forEach(ReplayRecorder::tick)
+        }
+        GlobalEventHandler.Server.register<LevelUnloadEvent> { event ->
+            for (recorder in this.recorders.values.toList()) {
+                if (recorder.chunks.level === event.level) {
+                    recorder.stop()
+                }
+            }
         }
     }
 
