@@ -14,7 +14,7 @@ import net.casual.arcade.events.common.ServerSideEvent
 import net.casual.arcade.events.phase.BuiltInEventPhases
 import net.casual.arcade.events.phase.EventPhases
 import net.casual.arcade.events.threading.ThreadingStrategy
-import net.casual.arcade.utils.collection.mergeSorted
+import net.casual.arcade.events.utils.ListenerUtils
 import net.casual.arcade.utils.side.LogicalSide
 import net.minecraft.server.MinecraftServer
 import org.slf4j.LoggerFactory
@@ -71,9 +71,7 @@ public sealed class GlobalEventHandler<E: Event>(
 
         @Suppress("UNCHECKED_CAST")
         val base = this.getListenersFor(type) as List<EventListener<E>>
-        if (base.isEmpty() && this.registries.isEmpty() && this.injected.isEmpty()) {
-            return
-        }
+        val listeners = ListenerUtils.collect(event, type, base, this.registries, this.injected, phases) ?: return
 
         val executor = this.getMainThreadExecutor(event, type)
         if (executor == ThreadExecutor.Invalid) {
@@ -85,31 +83,14 @@ public sealed class GlobalEventHandler<E: Event>(
             return
         }
 
-        // We could probably optimize this further by collecting all listeners
-        // *then* merging them all in one go, we should also probably be filtering
-        // by phase when merging listeners.
-        val listeners = if (base.isEmpty()) ArrayList() else ArrayList(base)
         try {
             stack.addTo(type, 1)
 
-            for (handler in this.registries) {
-                @Suppress("UNCHECKED_CAST")
-                listeners.mergeSorted(handler.getListenersFor(type) as List<EventListener<E>>)
-            }
-            for (injected in this.injected) {
-                injected.injectListenerProviders(event) { handler ->
-                    @Suppress("UNCHECKED_CAST")
-                    listeners.mergeSorted(handler.getListenersFor(type) as List<EventListener<E>>)
-                }
-            }
-
             for (listener in listeners) {
-                if (phases.contains(listener.phase)) {
-                    val option = listener.strategy.get(event)
-                    when (option) {
-                        ThreadingStrategy.Option.UseCurrentThread -> listener.invoke(event)
-                        ThreadingStrategy.Option.ForceMainThread -> executor.execute { listener.invoke(event) }
-                    }
+                val option = listener.strategy.get(event)
+                when (option) {
+                    ThreadingStrategy.Option.UseCurrentThread -> listener.invoke(event)
+                    ThreadingStrategy.Option.ForceMainThread -> executor.execute { listener.invoke(event) }
                 }
             }
         } finally {

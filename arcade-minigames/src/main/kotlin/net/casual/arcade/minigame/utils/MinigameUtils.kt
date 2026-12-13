@@ -9,7 +9,6 @@ import net.minecraft.world.level.storage.TagValueOutput
 import net.minecraft.nbt.CompoundTag
 import com.mojang.brigadier.builder.ArgumentBuilder
 import com.mojang.brigadier.exceptions.DynamicCommandExceptionType
-import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet
 import kotlinx.coroutines.*
 import net.casual.arcade.commands.utils.hasPermission
 import net.casual.arcade.commands.utils.requiresPlayerOr
@@ -243,25 +242,33 @@ public object MinigameUtils {
             if (event is ExtensionEvent) {
                 return@addInjectedProvider
             }
-            val minigames = ObjectOpenHashSet<Minigame>(3)
-            if (event is PlayerEvent) {
-                val minigame = event.player.getMinigame()
-                if (minigame != null) {
-                    minigames.add(minigame)
+            val owner = if (event is PlayerEvent) event.player.getMinigame() else null
+            if (owner != null) {
+                consumer.accept(owner.events.getInjectedProvider())
+            }
+            if (event is LevelEvent) {
+                for (minigame in event.level.getMinigames()) {
+                    if (minigame !== owner && event.isWithin(minigame)) {
+                        consumer.accept(minigame.events.getInjectedProvider())
+                    }
                 }
             }
-            if (event is LocatedLevelEvent) {
-                minigames.addAll(event.level.getMinigames(event.pos))
-            } else if (event is LevelEvent) {
-                minigames.addAll(event.level.getMinigames())
-            }
             if (event is MinigameEvent) {
-                minigames.add(event.minigame)
-            }
-            for (minigame in minigames) {
-                consumer.accept(minigame.events.getInjectedProvider())
+                val minigame = event.minigame
+                val duplicate = minigame === owner || (event is LevelEvent && event.involves(minigame))
+                if (!duplicate) {
+                    consumer.accept(minigame.events.getInjectedProvider())
+                }
             }
         }
+    }
+
+    private fun LevelEvent.isWithin(minigame: Minigame): Boolean {
+        return this !is LocatedLevelEvent || minigame.levels.has(this.level, this.pos)
+    }
+
+    private fun LevelEvent.involves(minigame: Minigame): Boolean {
+        return this.level.getMinigames().contains(minigame) && this.isWithin(minigame)
     }
 
     private fun parseListeners(clazz: Class<*>): List<ParsedListener> {
