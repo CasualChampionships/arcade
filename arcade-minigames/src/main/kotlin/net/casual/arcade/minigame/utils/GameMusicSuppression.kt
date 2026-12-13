@@ -28,7 +28,6 @@ import net.minecraft.world.timeline.Timeline
 import java.util.*
 import kotlin.jvm.optionals.getOrNull
 
-// FIXME: I think the packet manip is wrong, but I cba to test it rn - Sensei
 internal object GameMusicSuppression {
     private val ID = arcade("music_suppression")
     private val CLOCK = ResourceKey.create(Registries.WORLD_CLOCK, ID)
