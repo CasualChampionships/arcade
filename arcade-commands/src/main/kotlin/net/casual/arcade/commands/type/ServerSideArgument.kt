@@ -10,6 +10,7 @@ import com.mojang.brigadier.suggestion.SuggestionsBuilder
 import net.casual.arcade.utils.ArcadeUtils
 import net.minecraft.commands.ServerPlayerSuggestionContext
 import net.minecraft.commands.arguments.SerializableArgument
+import net.minecraft.commands.arguments.StringArgument
 import net.minecraft.commands.suggestions.SuggestionContext
 import org.jetbrains.annotations.ApiStatus.NonExtendable
 import java.util.concurrent.CompletableFuture
@@ -24,11 +25,11 @@ public interface ServerSideArgument<T: Any>: SerializableArgument<T> {
         return Suggestions.empty()
     }
 
-    // The type may *not* be context free, we just cast it so we can use this
-    // with SerializableArgument.ContextFree without needing another class.
     @NonExtendable
+    @Deprecated("ServerSideArguments don't have explicit types, instead they mimic existing ones")
     override fun type(): SerializableArgument.Type<out SerializableArgument.ContextFree<T>> {
-        throw UnsupportedOperationException("ServerSideArguments don't have explicit types, instead they mimic existing ones")
+        @Suppress("UNCHECKED_CAST")
+        return this.asSerializableArgument().type() as SerializableArgument.Type<out SerializableArgument.ContextFree<T>>
     }
 
     @NonExtendable
