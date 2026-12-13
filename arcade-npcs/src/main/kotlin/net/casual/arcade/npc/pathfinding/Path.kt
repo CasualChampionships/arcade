@@ -35,6 +35,7 @@ public class Path(
     public var index: Int = 0
         set(value) {
             field = value.coerceIn(0, this.movements.size)
+            this.vanilla?.nextNodeIndex = field + 1
         }
 
     public val size: Int
@@ -70,7 +71,7 @@ public class Path(
             path = this.createVanillaPath()
             this.vanilla = path
         }
-        path.nextNodeIndex = this.index
+        path.nextNodeIndex = this.index + 1
         return path
     }
 

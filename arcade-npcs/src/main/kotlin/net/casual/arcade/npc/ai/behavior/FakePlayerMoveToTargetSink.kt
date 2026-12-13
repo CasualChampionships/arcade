@@ -63,7 +63,6 @@ public class FakePlayerMoveToTargetSink(
 
     override fun start(level: ServerLevel, player: FakePlayer, gameTime: Long) {
         val path = this.path ?: return
-        // TODO: Should we create a new memory module for our custom path type?
         player.brain.setMemory(MemoryModuleType.PATH, path.asVanillaPath())
         player.navigation.moveTo(path, this.speedModifier.toDouble())
     }
