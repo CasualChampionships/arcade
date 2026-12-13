@@ -66,11 +66,15 @@ public class PlayerMixin implements ModifiableInventory {
 
     @Override
     public void arcade_removeCustomInventory() {
-        InventoryMenu previous = this.inventoryMenu;
-        this.inventory = this.arcade_vanillaInventory;
-        this.inventoryMenu = this.arcade_vanillaInventoryMenu;
-        if (this.containerMenu == previous) {
-            this.containerMenu = this.inventoryMenu;
+        if ((Object) this instanceof ServerPlayer player) {
+            InventoryMenu previous = this.inventoryMenu;
+            this.inventory = this.arcade_vanillaInventory;
+            this.inventoryMenu = this.arcade_vanillaInventoryMenu;
+            if (this.containerMenu == previous) {
+                this.containerMenu = this.inventoryMenu;
+            }
+            player.initInventoryMenu();
+            player.connection.send(new ClientboundSetHeldSlotPacket(this.inventory.getSelectedSlot()));
         }
     }
 }
