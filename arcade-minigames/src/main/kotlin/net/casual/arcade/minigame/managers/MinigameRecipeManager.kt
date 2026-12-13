@@ -10,6 +10,7 @@ import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap
 import net.casual.arcade.events.server.player.PlayerClientboundPacketEvent
 import net.casual.arcade.events.utils.register
 import net.casual.arcade.minigame.Minigame
+import net.casual.arcade.minigame.ducks.RecipeGroupResolver
 import net.casual.arcade.minigame.events.MinigameAddPlayerEvent
 import net.casual.arcade.minigame.events.MinigameRemovePlayerEvent
 import net.casual.arcade.utils.ArcadeUtils
@@ -44,8 +45,8 @@ import kotlin.jvm.optionals.getOrNull
 public class MinigameRecipeManager(
     private val minigame: Minigame
 ) {
-    private val holdersWithEntries = ObjectArrayList<RecipeManager.ServerDisplayInfo>()
-    private val recipeToEntries = Reference2ObjectOpenHashMap<ResourceKey<Recipe<*>>, List<RecipeDisplayEntry>>()
+    private val holdersWithEntries = ObjectArrayList<RecipeManager.ServerDisplayInfo?>()
+    private val recipeToDisplays = Reference2ObjectOpenHashMap<ResourceKey<Recipe<*>>, List<RecipeManager.ServerDisplayInfo>>()
 
     private val recipesByType = HashMultimap.create<RecipeType<*>, RecipeHolder<*>>()
     private val recipesById = Reference2ObjectOpenHashMap<ResourceKey<Recipe<*>>, RecipeHolder<*>>()
@@ -75,19 +76,21 @@ public class MinigameRecipeManager(
      * @param key The recipe key.
      */
     public fun remove(key: ResourceKey<Recipe<*>>): Boolean {
-        this.recipesById.remove(key) ?: return false
-        this.recipeToEntries.remove(key)
-        this.holdersWithEntries.removeIf { it.parent.id == key }
-        for (type in this.recipesByType.keySet()) {
-            this.recipesByType.remove(type, key)
-        }
-        for (uuid in this.players.keySet()) {
+        val holder = this.recipesById[key] ?: return false
+        for (uuid in this.players.keySet().toList()) {
             val player = this.minigame.server.player(uuid)
             if (player != null) {
                 this.revoke(player, key)
             } else {
                 this.players.remove(uuid, key)
             }
+        }
+
+        this.recipesById.remove(key)
+        this.recipesByType.remove(holder.value.type, holder)
+        val displays = this.recipeToDisplays.remove(key) ?: return true
+        for (info in displays) {
+            this.holdersWithEntries[-(info.display.id.index + 1)] = null
         }
         return true
     }
@@ -139,10 +142,10 @@ public class MinigameRecipeManager(
      * @param toast Whether the recipe toast should be shown, `true` by default.
      */
     public fun grant(player: ServerPlayer, recipe: ResourceKey<Recipe<*>>, toast: Boolean = true): Boolean {
-        val entries = this.recipeToEntries[recipe]
-        if (!entries.isNullOrEmpty() && this.players.put(player.uuid, recipe)) {
+        val displays = this.recipeToDisplays[recipe]
+        if (!displays.isNullOrEmpty() && this.players.put(player.uuid, recipe)) {
             player.connection.send(ClientboundRecipeBookAddPacket(
-                this.mapToEntries(entries, toast), false
+                this.mapToEntries(displays, toast), false
             ))
             return true
         }
@@ -162,8 +165,8 @@ public class MinigameRecipeManager(
             return this.grant(player, recipe, toast)
         }
 
-        val entries = this.recipeToEntries[recipe]
-        return !entries.isNullOrEmpty() && this.players.put(uuid, recipe)
+        val displays = this.recipeToDisplays[recipe]
+        return !displays.isNullOrEmpty() && this.players.put(uuid, recipe)
     }
 
     /**
@@ -179,11 +182,11 @@ public class MinigameRecipeManager(
         recipes: Collection<ResourceKey<Recipe<*>>> = this.keys(),
         toast: Boolean = true
     ) {
-        val awarded = ArrayList<RecipeDisplayEntry>()
+        val awarded = ArrayList<RecipeManager.ServerDisplayInfo>()
         for (recipe in recipes) {
-            val entries = this.recipeToEntries[recipe] ?: continue
+            val displays = this.recipeToDisplays[recipe] ?: continue
             if (this.players.put(player.uuid, recipe)) {
-                awarded.addAll(entries)
+                awarded.addAll(displays)
             }
         }
         if (awarded.isNotEmpty()) {
@@ -201,11 +204,11 @@ public class MinigameRecipeManager(
      */
     public fun revoke(player: ServerPlayer, recipe: ResourceKey<Recipe<*>>) {
         if (this.players.remove(player.uuid, recipe)) {
-            val entries = this.recipeToEntries[recipe]
-            if (entries.isNullOrEmpty()) {
+            val displays = this.recipeToDisplays[recipe]
+            if (displays.isNullOrEmpty()) {
                 return
             }
-            player.connection.send(ClientboundRecipeBookRemovePacket(entries.map { it.id }))
+            player.connection.send(ClientboundRecipeBookRemovePacket(displays.map { it.display.id }))
         }
     }
 
@@ -220,8 +223,8 @@ public class MinigameRecipeManager(
         val revoked = ArrayList<RecipeDisplayId>()
         for (recipe in recipes) {
             if (this.players.remove(player.uuid, recipe)) {
-                val entries = this.recipeToEntries[recipe] ?: continue
-                entries.mapTo(revoked) { it.id }
+                val displays = this.recipeToDisplays[recipe] ?: continue
+                displays.mapTo(revoked) { it.display.id }
             }
         }
         player.connection.send(ClientboundRecipeBookRemovePacket(revoked))
@@ -297,7 +300,7 @@ public class MinigameRecipeManager(
 
     private fun onPlayerRemoved(event: MinigameRemovePlayerEvent) {
         val player = event.player
-        val ids = this.getDisplaysForPlayer(player).map { it.id }
+        val ids = this.getDisplaysForPlayer(player).map { it.display.id }
         player.connection.send(ClientboundRecipeBookRemovePacket(ids))
     }
 
@@ -307,49 +310,54 @@ public class MinigameRecipeManager(
             if (!packet.replace) {
                 return
             }
-            val entries = this.getDisplaysForPlayer(event.player)
-            if (entries.isNotEmpty()) {
-                val modified = packet.entries.concat(this.mapToEntries(entries, false))
+            val displays = this.getDisplaysForPlayer(event.player)
+            if (displays.isNotEmpty()) {
+                val modified = packet.entries.concat(this.mapToEntries(displays, false))
                 event.packet = ClientboundRecipeBookAddPacket(modified, false)
             }
         }
     }
 
     private fun mapToEntries(
-        displays: List<RecipeDisplayEntry>,
+        displays: List<RecipeManager.ServerDisplayInfo>,
         toast: Boolean
     ): List<ClientboundRecipeBookAddPacket.Entry> {
-        return displays.map { ClientboundRecipeBookAddPacket.Entry(it, toast, false) }
+        val groups = this.minigame.server.recipeManager as RecipeGroupResolver
+        return displays.map { info ->
+            val entry = info.display
+            val group = groups.arcade_getRecipeGroup(info.parent.value.group())
+            val grouped = RecipeDisplayEntry(entry.id, entry.display, group, entry.category, entry.craftingRequirements)
+            ClientboundRecipeBookAddPacket.Entry(grouped, toast, false)
+        }
     }
 
-    private fun getDisplaysForPlayer(player: ServerPlayer): List<RecipeDisplayEntry> {
+    private fun getDisplaysForPlayer(player: ServerPlayer): List<RecipeManager.ServerDisplayInfo> {
         val recipes = this.players[player.uuid]
         if (recipes.isEmpty()) {
             return listOf()
         }
 
-        val unlocked = ArrayList<RecipeDisplayEntry>()
+        val unlocked = ArrayList<RecipeManager.ServerDisplayInfo>()
         for (recipe in recipes) {
-            val entries = this.recipeToEntries[recipe] ?: continue
-            unlocked.addAll(entries)
+            val displays = this.recipeToDisplays[recipe] ?: continue
+            unlocked.addAll(displays)
         }
         return unlocked
     }
 
     private fun addEntries(holder: RecipeHolder<*>) {
         val recipe = holder.value
-        val entries = ObjectArrayList<RecipeDisplayEntry>(recipe.display().size)
+        val displays = ObjectArrayList<RecipeManager.ServerDisplayInfo>(recipe.display().size)
 
-        // TODO: We need to hook into the vanilla recipe groups!
-        val groupId = if (recipe.group().isEmpty()) OptionalInt.empty() else OptionalInt.empty()
         val ingredients = if (recipe.isSpecial) Optional.empty() else Optional.of(recipe.placementInfo().ingredients())
         for (display in recipe.display()) {
             val id = -(this.holdersWithEntries.size + 1)
-            val entry = RecipeDisplayEntry(RecipeDisplayId(id), display, groupId, recipe.recipeBookCategory(), ingredients)
-            this.holdersWithEntries.add(RecipeManager.ServerDisplayInfo(entry, holder))
-            entries.add(entry)
+            val entry = RecipeDisplayEntry(RecipeDisplayId(id), display, OptionalInt.empty(), recipe.recipeBookCategory(), ingredients)
+            val info = RecipeManager.ServerDisplayInfo(entry, holder)
+            this.holdersWithEntries.add(info)
+            displays.add(info)
         }
 
-        this.recipeToEntries[holder.id] = entries
+        this.recipeToDisplays[holder.id] = displays
     }
 }

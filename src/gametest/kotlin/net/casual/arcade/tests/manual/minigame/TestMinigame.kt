@@ -45,6 +45,7 @@ import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.item.ItemStackTemplate
 import net.minecraft.world.item.Items
+import net.minecraft.world.item.crafting.CraftingBookCategory
 import net.minecraft.world.level.levelgen.Heightmap
 import java.util.*
 
@@ -111,6 +112,13 @@ open class TestMinigame(
             key(arcade("example"))
             ingredients(Items.ITEM_FRAME, Items.DYE.black)
             result(ItemStackTemplate(Items.NETHERITE_BLOCK))
+        })
+        this.recipes.add(CraftingRecipeBuilder.shapeless(this.server.registryAccess()) {
+            key(arcade("grouped_planks"))
+            category(CraftingBookCategory.BUILDING)
+            group("planks")
+            ingredients(Items.STICK, Items.STICK)
+            result(ItemStackTemplate(Items.OAK_PLANKS))
         })
 
         val sidebar = DynamicVirtualSidebar(this.server)

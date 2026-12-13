@@ -34,6 +34,7 @@
     "gamemode.ServerPlayerGameModeMixin",
     "gamemode.ServerPlayerMixin",
     "recipe.CraftingMenuMixin",
+    "recipe.RecipeCraftingHolderMixin",
     "recipe.RecipeManagerMixin",
     "recipe.ServerGamePacketListenerImplMixin",
     "recipe.ServerRecipeBookMixin"
