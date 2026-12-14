@@ -8,6 +8,7 @@ import it.unimi.dsi.fastutil.ints.IntArrayList
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet
 import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet
+import kotlinx.atomicfu.atomic
 import net.casual.arcade.events.GlobalEventHandler
 import net.casual.arcade.events.server.player.PlayerServerboundPacketEvent
 import net.casual.arcade.events.utils.register
@@ -18,7 +19,7 @@ import net.casual.arcade.pack.utils.ResourcePackUtils.toPushPacket
 import net.casual.arcade.replay.io.reader.ReplayReader
 import net.casual.arcade.replay.mixins.viewer.EntityInvoker
 import net.casual.arcade.replay.recorder.rejoin.RejoinedReplayPlayer
-import net.casual.arcade.replay.viewer.ReplayViewerUtils.getViewingReplay
+import net.casual.arcade.replay.viewer.ReplayViewerUtils.getReplayViewer
 import net.casual.arcade.replay.viewer.ReplayViewerUtils.sendReplayPacket
 import net.casual.arcade.replay.viewer.ReplayViewerUtils.startViewingReplay
 import net.casual.arcade.replay.viewer.ReplayViewerUtils.stopViewingReplay
@@ -36,6 +37,7 @@ import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket.Act
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.server.network.ServerGamePacketListenerImpl
+import net.minecraft.util.StringUtil
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.PositionMoveRotation
 import net.minecraft.world.level.ChunkPos
@@ -55,9 +57,10 @@ public class ReplayViewer internal constructor(
     private val objectives = ObjectOpenHashSet<String>()
 
     private val previousPacks = ArrayList<PackInfo>()
+    private val suggestionRequest = atomic<ServerboundCommandSuggestionPacket?>(null)
 
     private var forceResetCamera = true
-    private var progressVisible = true
+    private var progressVisible = this.session.settings.showProgress
 
     @Volatile
     internal var disconnected: Boolean = false
@@ -98,6 +101,10 @@ public class ReplayViewer internal constructor(
         ))
     }
 
+    public fun send(packet: Packet<*>) {
+        this.connection.sendReplayPacket(packet)
+    }
+
     @Internal
     public fun onDisconnect() {
         this.disconnected = true
@@ -109,7 +116,7 @@ public class ReplayViewer internal constructor(
         this.connection.startViewingReplay(this)
 
         this.removeServerState()
-        ReplayViewerCommands.sendCommandPacket(this::send)
+        this.session.commands.sendCommands(this)
     }
 
     internal fun restoreToServer() {
@@ -170,22 +177,47 @@ public class ReplayViewer internal constructor(
         }
     }
 
-    internal fun send(packet: Packet<*>) {
-        this.connection.sendReplayPacket(packet)
+    private fun handleServerboundPacket(packet: Packet<*>): Boolean {
+        when (packet) {
+            is ServerboundChatCommandPacket -> this.handleCommand(packet.command)
+            is ServerboundChatCommandSignedPacket -> this.handleCommand(packet.command)
+            is ServerboundChatPacket -> this.handleChat(packet.message)
+            is ServerboundCommandSuggestionPacket -> this.handleSuggestions(packet)
+            else -> return false
+        }
+        return true
     }
 
-    private fun handleServerboundPacket(packet: Packet<*>): Boolean {
-        val command = when (packet) {
-            is ServerboundChatCommandPacket -> packet.command
-            is ServerboundChatCommandSignedPacket -> packet.command
-            else -> return false
+    private fun handleCommand(command: String) {
+        this.server.execute {
+            if (this.session.viewers().contains(this)) {
+                this.session.commands.performCommand(this, command)
+            }
+        }
+    }
+
+    private fun handleSuggestions(packet: ServerboundCommandSuggestionPacket) {
+        if (this.suggestionRequest.getAndSet(packet) == null) {
+            this.server.execute {
+                val request = this.suggestionRequest.getAndSet(null)
+                if (request != null && this.session.viewers().contains(this)) {
+                    this.session.commands.suggest(this, request.command).thenAccept { suggestions ->
+                        this.send(ClientboundCommandSuggestionsPacket(request.id, suggestions))
+                    }
+                }
+            }
+        }
+    }
+
+    private fun handleChat(message: String) {
+        if (!this.session.settings.session.canChat || !message.all { StringUtil.isAllowedChatCharacter(it.code) }) {
+            return
         }
         this.server.execute {
             if (this.session.viewers().contains(this)) {
-                ReplayViewerCommands.handleCommand(command, this)
+                this.session.broadcastChatMessage(this, message)
             }
         }
-        return true
     }
 
     private fun shouldReceive(packet: Packet<*>, teleported: Boolean, seeking: Boolean): Boolean {
@@ -353,7 +385,7 @@ public class ReplayViewer internal constructor(
 
         private fun onPlayerServerboundPacket(event: PlayerServerboundPacketEvent) {
             val (player, packet) = event
-            val viewer = player.connection.getViewingReplay() ?: return
+            val viewer = player.connection.getReplayViewer() ?: return
             if (viewer.handleServerboundPacket(packet) || !ReplayViewerPackets.serverboundBypass(packet)) {
                 event.cancel()
             }

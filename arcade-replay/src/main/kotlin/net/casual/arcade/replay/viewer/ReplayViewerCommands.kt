@@ -5,74 +5,56 @@
 package net.casual.arcade.replay.viewer
 
 import com.mojang.brigadier.Command
-import com.mojang.brigadier.CommandDispatcher
 import com.mojang.brigadier.builder.LiteralArgumentBuilder
 import com.mojang.brigadier.context.CommandContext
-import com.mojang.brigadier.tree.CommandNode
-import net.casual.arcade.commands.*
+import net.casual.arcade.commands.CommandTree
 import net.casual.arcade.commands.utils.argument
 import net.casual.arcade.commands.utils.fail
 import net.casual.arcade.commands.utils.literal
 import net.casual.arcade.commands.utils.success
-import net.casual.arcade.replay.viewer.ReplayViewerUtils.getViewingReplay
+import net.casual.arcade.replay.viewer.ReplayViewerUtils.getReplayViewer
+import net.casual.arcade.replay.viewer.ReplayViewerUtils.requiresReplayOwner
 import net.casual.arcade.utils.DateTimeUtils.formatHHMMSS
-import net.minecraft.ChatFormatting
-import net.minecraft.commands.*
+import net.casual.arcade.utils.component.*
+import net.casual.arcade.utils.player.username
+import net.minecraft.commands.CommandBuildContext
+import net.minecraft.commands.CommandSourceStack
 import net.minecraft.commands.arguments.FloatArgument
 import net.minecraft.commands.arguments.IntegerArgument
 import net.minecraft.commands.arguments.StringArgument
 import net.minecraft.commands.arguments.TimeArgument
+import net.minecraft.network.chat.CommonComponents
 import net.minecraft.network.chat.Component
-import net.minecraft.network.protocol.Packet
-import net.minecraft.network.protocol.game.ClientGamePacketListener
-import net.minecraft.network.protocol.game.ClientboundCommandsPacket
-import net.minecraft.network.protocol.game.ClientboundCommandsPacket.NodeInspector
-import net.minecraft.network.protocol.game.ClientboundSystemChatPacket
-import java.util.function.Consumer
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
-public object ReplayViewerCommands {
-    private val dispatcher = CommandDispatcher<CommandSourceStack>()
-    private val parseBox: ParseBox
-
-    init {
-        this.dispatcher.register(this.createReplayViewCommand())
-        this.parseBox = ParseBox.fromFullTree(this.dispatcher)
-    }
-
-    public fun sendCommandPacket(consumer: Consumer<Packet<in ClientGamePacketListener>>) {
-        // TODO: Add some way to add configurable permissions to commands
-        consumer.accept(ClientboundCommandsPacket(this.dispatcher.root, ReplayViewerNodeInspector))
-    }
-
-    public fun handleCommand(command: String, viewer: ReplayViewer) {
-        val source = viewer.player.createCommandSourceStack().withSource(ReplayViewerCommandSource(viewer))
-        val result = this.parseBox.parse(command, ParseContext.of(source))
-        Commands.performCommand(source, result, command)
-    }
-
-    private fun createReplayViewCommand(): LiteralArgumentBuilder<CommandSourceStack> {
+public open class ReplayViewerCommands: CommandTree<CommandSourceStack> {
+    override fun create(buildContext: CommandBuildContext): LiteralArgumentBuilder<CommandSourceStack> {
         return CommandTree.buildLiteral("replay") {
             literal("view") {
                 literal("close") {
+                    requiresReplayOwner()
                     executes(::stopViewingReplay)
                 }
                 literal("leave") {
                     executes(::leaveViewingReplay)
                 }
                 literal("speed") {
+                    requiresReplayOwner()
                     argument("multiplier", FloatArgument.floatArg(0.05F)) {
                         executes(::setViewingReplaySpeed)
                     }
                 }
                 literal("pause") {
+                    requiresReplayOwner()
                     executes { pauseViewingReplay(it, true) }
                 }
                 literal("unpause") {
+                    requiresReplayOwner()
                     executes { pauseViewingReplay(it, false) }
                 }
                 literal("restart") {
+                    requiresReplayOwner()
                     executes(::restartViewingReplay)
                 }
                 literal("progress") {
@@ -89,6 +71,7 @@ public object ReplayViewerCommands {
                     }
                 }
                 literal("jump") {
+                    requiresReplayOwner()
                     literal("to") {
                         literal("marker") {
                             literal("unnamed") {
@@ -116,6 +99,9 @@ public object ReplayViewerCommands {
                 literal("list") {
                     literal("markers") {
                         executes(::listMarkers)
+                    }
+                    literal("viewers") {
+                        executes(::listViewers)
                     }
                 }
             }
@@ -204,51 +190,27 @@ public object ReplayViewerCommands {
         if (markers.isEmpty()) {
             return context.source.success("Replay has no markers")
         }
-        val component = Component.empty()
-        val iter = markers.iterator()
-        for ((val name, val timestamp) in iter) {
-            val time = timestamp.formatHHMMSS()
-            component.append(Component.literal(time).withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD))
-            component.append(": ")
-            component.append(Component.literal(name ?: "Unnamed").withStyle(ChatFormatting.GREEN))
-            if (iter.hasNext()) {
-                component.append("\n")
+        val component = markers.joinToComponent { (val name, val timestamp) ->
+            Component {
+                empty() + literal(timestamp.formatHHMMSS()).yellow().bold() + ": " + literal(name ?: "Unnamed").lime()
             }
         }
         return context.source.success(component)
     }
 
-    private fun CommandSourceStack.getReplayViewer(): ReplayViewer {
-        val player = this.playerOrException
-        return player.connection.getViewingReplay()
-            ?: throw IllegalStateException("Player not viewing replay managed to execute this command!?")
+    private fun listViewers(context: CommandContext<CommandSourceStack>): Int {
+        val source = context.source.getReplayViewer()
+        val component = source.session.viewers().joinToComponent(CommonComponents.NEW_LINE) { viewer ->
+            val component = Component.literal(viewer.player.username).lime()
+            if (viewer.isOwner) {
+                component.append(Component.literal(" (Owner)").yellow())
+            }
+            component
+        }
+        return context.source.success(component)
     }
 
-    private class ReplayViewerCommandSource(private val viewer: ReplayViewer): CommandSource {
-        override fun sendSystemMessage(component: Component) {
-            this.viewer.send(ClientboundSystemChatPacket(component, false))
-        }
-
-        override fun acceptsSuccess(): Boolean {
-            return true
-        }
-
-        override fun acceptsFailure(): Boolean {
-            return true
-        }
-
-        override fun shouldInformAdmins(): Boolean {
-            return true
-        }
-    }
-
-    private object ReplayViewerNodeInspector: NodeInspector<CommandSourceStack> {
-        override fun isExecutable(node: CommandNode<out CommandSourceStack>): Boolean {
-            return node.command != null
-        }
-
-        override fun isRestricted(node: CommandNode<out CommandSourceStack>): Boolean {
-            return false
-        }
+    public companion object {
+        public val DEFAULT: ReplayViewerCommands = ReplayViewerCommands()
     }
 }

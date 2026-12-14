@@ -5,7 +5,9 @@
 package net.casual.arcade.replay.viewer
 
 import net.casual.arcade.replay.io.ReplayFormat
-import net.casual.arcade.replay.viewer.ReplayViewerUtils.getViewingReplay
+import net.casual.arcade.replay.viewer.ReplayViewerUtils.getReplayViewer
+import net.casual.arcade.replay.viewer.settings.ReplayViewerSettings
+import net.casual.arcade.replay.viewer.settings.SimpleReplayViewerSettings
 import net.casual.arcade.utils.player.server
 import net.minecraft.server.level.ServerPlayer
 import java.nio.file.Path
@@ -16,15 +18,20 @@ public object ReplayViewerSessions {
     private val sessions = LinkedHashSet<ReplayViewerSession>()
 
     @JvmStatic
-    public fun create(path: Path, owner: ServerPlayer): ReplayViewerSession {
-        if (this.get(owner.uuid) != null || owner.connection.getViewingReplay() != null) {
+    @JvmOverloads
+    public fun create(
+        path: Path,
+        owner: ServerPlayer,
+        settings: ReplayViewerSettings = SimpleReplayViewerSettings.DEFAULT
+    ): ReplayViewerSession {
+        if (this.get(owner.uuid) != null || owner.connection.getReplayViewer() != null) {
             throw IllegalArgumentException("Player is already viewing a replay")
         }
 
         val format = ReplayFormat.formatOf(path)
             ?: throw IllegalStateException("Tried to read unknown replay file type: ${path.extension}")
 
-        val session = ReplayViewerSession(format.reader(path, owner.server.registryAccess()), owner)
+        val session = ReplayViewerSession(format.reader(path, owner.server.registryAccess()), settings, owner)
         this.sessions.add(session)
         return session
     }

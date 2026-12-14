@@ -6,14 +6,19 @@ package net.casual.arcade.replay.viewer
 
 import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.*
+import net.casual.arcade.events.GlobalEventHandler
 import net.casual.arcade.pack.host.GlobalPackHost
+import net.casual.arcade.replay.events.viewer.ReplayViewerJoinEvent
+import net.casual.arcade.replay.events.viewer.ReplayViewerLeaveEvent
+import net.casual.arcade.replay.events.viewer.ReplayViewerSessionCloseEvent
+import net.casual.arcade.replay.events.viewer.ReplayViewerSessionStartEvent
 import net.casual.arcade.replay.io.reader.ReplayReader
 import net.casual.arcade.replay.util.ReplayMarker
-import net.casual.arcade.replay.viewer.ReplayViewerUtils.getViewingReplay
+import net.casual.arcade.replay.viewer.ReplayViewerUtils.getReplayViewer
+import net.casual.arcade.replay.viewer.settings.ReplayViewerSettings
 import net.casual.arcade.utils.ArcadeUtils
 import net.casual.arcade.utils.ClientboundPlayerInfoUpdatePacket
-import net.casual.arcade.utils.DateTimeUtils.formatHHMMSS
-import net.casual.arcade.utils.component.*
+import net.casual.arcade.utils.component.red
 import net.casual.arcade.utils.copy
 import net.casual.arcade.utils.player.server
 import net.minecraft.client.Minecraft
@@ -35,7 +40,6 @@ import java.io.InputStream
 import java.nio.file.Path
 import java.util.*
 import java.util.concurrent.CopyOnWriteArrayList
-import kotlin.io.path.nameWithoutExtension
 import kotlin.jvm.optionals.getOrElse
 import kotlin.math.abs
 import kotlin.time.Duration
@@ -43,7 +47,8 @@ import kotlin.time.Duration.Companion.milliseconds
 
 public class ReplayViewerSession internal constructor(
     private val reader: ReplayReader,
-    owner: ServerPlayer
+    public val settings: ReplayViewerSettings,
+    owner: ServerPlayer,
 ) {
     public val id: UUID = UUID.randomUUID()
 
@@ -78,6 +83,7 @@ public class ReplayViewerSession internal constructor(
     private var lastTimestamp: Duration? = null
     private var target = Duration.ZERO
 
+    internal val commands = ReplayViewerCommandManager(this, owner.server)
     internal val packs = ReplayViewerPackProvider(this)
     internal val bossbar = ServerBossEvent(UUID.randomUUID(), Component.empty(), BossBarColor.BLUE, BossBarOverlay.PROGRESS)
 
@@ -85,18 +91,11 @@ public class ReplayViewerSession internal constructor(
     internal var position: Vec3 = Vec3.ZERO
         private set
 
-    public val owner: ReplayViewer = ReplayViewer(this, owner.connection)
     public val server: MinecraftServer = owner.server
 
-    public val path: Path
-        get() = this.reader.path
-
-    public val duration: Duration
-        get() = this.reader.duration
-
-    public val isClosed: Boolean
-        get() = this.closed.value
-
+    @Volatile
+    public var owner: ReplayViewer = ReplayViewer(this, owner.connection)
+        private set
     @Volatile
     public var progress: Duration = Duration.ZERO
         private set
@@ -107,7 +106,20 @@ public class ReplayViewerSession internal constructor(
     public var paused: Boolean = false
         private set
 
+    public val path: Path
+        get() = this.reader.path
+
+    public val duration: Duration
+        get() = this.reader.duration
+
+    public val isClosed: Boolean
+        get() = this.closed.value
+
     init {
+        for (command in this.settings.commands) {
+            this.commands.register(command)
+        }
+
         this.viewers.add(this.owner)
         this.job.invokeOnCompletion { this.dispatcher.close() }
     }
@@ -120,7 +132,7 @@ public class ReplayViewerSession internal constructor(
         if (this.started || this.isClosed) {
             return
         }
-        if (this.owner.connection.getViewingReplay() != null) {
+        if (this.owner.connection.getReplayViewer() != null) {
             ArcadeUtils.logger.error("Player ${this.owner.player.scoreboardName} tried watching 2 replays at once?!")
             this.close()
             return
@@ -134,23 +146,37 @@ public class ReplayViewerSession internal constructor(
             attached.add(owner)
             restart()
         }
+        GlobalEventHandler.Server.broadcast(ReplayViewerSessionStartEvent(this))
     }
 
     public fun join(player: ServerPlayer): ReplayViewer {
         check(this.started && !this.isClosed) { "Cannot join a replay session that isn't running" }
-        require(player.connection.getViewingReplay() == null) { "Player is already viewing a replay" }
+        require(player.connection.getReplayViewer() == null) { "Player is already viewing a replay" }
 
         val viewer = ReplayViewer(this, player.connection)
         this.viewers.add(viewer)
         viewer.setForReplayView()
 
         this.execute { attach(viewer) }
+        GlobalEventHandler.Server.broadcast(ReplayViewerJoinEvent(viewer))
         return viewer
     }
 
     public fun leave(player: ServerPlayer): Boolean {
         val viewer = this.viewers.find { it.player.uuid == player.uuid } ?: return false
         return this.leave(viewer)
+    }
+
+    public fun transferOwnership(player: ServerPlayer): Boolean {
+        val viewer = this.viewers.find { it.player.uuid == player.uuid } ?: return false
+        if (this.isClosed || viewer.isOwner) {
+            return false
+        }
+        val previous = this.owner
+        this.owner = viewer
+        this.commands.sendCommands(previous)
+        this.commands.sendCommands(viewer)
+        return true
     }
 
     public fun close() {
@@ -208,13 +234,26 @@ public class ReplayViewerSession internal constructor(
         return this.reader.readResourcePack(hash)
     }
 
+    internal fun broadcastChatMessage(sender: ReplayViewer, message: String) {
+        val component = Component.translatable("chat.type.text", sender.player.displayName, message)
+        val packet = ClientboundSystemChatPacket(component, false)
+        for (viewer in this.viewers) {
+            viewer.send(packet)
+        }
+    }
+
     internal fun leave(viewer: ReplayViewer): Boolean {
         if (this.isClosed || !this.viewers.contains(viewer)) {
             return false
         }
         if (viewer.isOwner) {
-            this.close()
-            return true
+            val successor = this.getSuccessor(viewer)
+            if (successor == null) {
+                this.close()
+                return true
+            }
+            this.owner = successor
+            this.commands.sendCommands(successor)
         }
         this.viewers.remove(viewer)
 
@@ -228,6 +267,7 @@ public class ReplayViewerSession internal constructor(
                 if (!viewer.disconnected) {
                     viewer.restoreToServer()
                 }
+                GlobalEventHandler.Server.broadcast(ReplayViewerLeaveEvent(viewer, viewer.disconnected))
             }
         }
         return true
@@ -267,10 +307,21 @@ public class ReplayViewerSession internal constructor(
                             }
                         }
                     }
+                    for (viewer in viewers) {
+                        GlobalEventHandler.Server.broadcast(ReplayViewerLeaveEvent(viewer, viewer.disconnected))
+                    }
+                    GlobalEventHandler.Server.broadcast(ReplayViewerSessionCloseEvent(session))
                 }
             }
         }
         this.job.complete()
+    }
+
+    private fun getSuccessor(owner: ReplayViewer): ReplayViewer? {
+        return when (this.settings.session.ownerLeaveBehavior) {
+            ReplayViewerSettings.Session.OwnerLeaveBehavior.CloseSession -> null
+            ReplayViewerSettings.Session.OwnerLeaveBehavior.TransferOwnership -> this.viewers.find { it !== owner }
+        }
     }
 
     private fun execute(block: suspend CoroutineScope.() -> Unit) {
@@ -455,14 +506,7 @@ public class ReplayViewerSession internal constructor(
         }
         this.lastSentProgress = progress
 
-        val title = Component.empty()
-            .append(Component.literal(this.reader.path.nameWithoutExtension).lime())
-            .append(" ")
-            .append(Component.literal(progress.formatHHMMSS()).yellow().bold())
-        if (this.paused) {
-            title.append(Component.literal(" (PAUSED)").teal())
-        }
-        this.bossbar.name = title
+        this.bossbar.name = this.settings.progressTitle.get(this)
         this.bossbar.progress = progress.div(this.reader.duration).toFloat()
 
         val progressPacket = ClientboundBossEventPacket.createUpdateProgressPacket(this.bossbar)

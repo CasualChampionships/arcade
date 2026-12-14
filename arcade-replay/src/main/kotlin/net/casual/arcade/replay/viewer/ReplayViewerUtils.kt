@@ -4,11 +4,17 @@
  */
 package net.casual.arcade.replay.viewer
 
+import com.mojang.brigadier.builder.ArgumentBuilder
+import com.mojang.brigadier.exceptions.CommandSyntaxException
+import com.mojang.brigadier.exceptions.SimpleCommandExceptionType
 import io.netty.buffer.ByteBuf
 import io.netty.buffer.Unpooled
+import net.casual.arcade.commands.utils.requiresPlayer
 import net.casual.arcade.replay.ducks.ReplayViewable
+import net.minecraft.commands.CommandSourceStack
 import net.minecraft.network.FriendlyByteBuf
 import net.minecraft.network.ProtocolInfo
+import net.minecraft.network.chat.Component
 import net.minecraft.network.protocol.Packet
 import net.minecraft.network.protocol.configuration.ConfigurationProtocols
 import net.minecraft.network.protocol.game.ClientGamePacketListener
@@ -16,6 +22,8 @@ import net.minecraft.server.network.ServerGamePacketListenerImpl
 import com.replaymod.replaystudio.protocol.Packet as ReplayPacket
 
 public object ReplayViewerUtils {
+    private val NOT_VIEWING_REPLAY = SimpleCommandExceptionType(Component.literal("You are not viewing a replay"))
+
     public fun ReplayPacket.toClientboundPlayPacket(protocol: ProtocolInfo<ClientGamePacketListener>): Packet<*> {
         val wrapper = FriendlyByteBuf(Unpooled.buffer())
         useByteBuf(this.buf) { buf ->
@@ -61,19 +69,28 @@ public object ReplayViewerUtils {
         }
     }
 
-    public fun ServerGamePacketListenerImpl.sendReplayPacket(packet: Packet<*>) {
+    public fun ServerGamePacketListenerImpl.getReplayViewer(): ReplayViewer? {
+        return (this as ReplayViewable).arcade_getViewingReplay()
+    }
+
+    @Throws(CommandSyntaxException::class)
+    public fun CommandSourceStack.getReplayViewer(): ReplayViewer {
+        return this.playerOrException.connection.getReplayViewer() ?: throw NOT_VIEWING_REPLAY.create()
+    }
+
+    public fun <T: ArgumentBuilder<CommandSourceStack, T>> ArgumentBuilder<CommandSourceStack, T>.requiresReplayOwner(): T {
+        return this.requiresPlayer { player -> player.connection.getReplayViewer()?.isOwner == true }
+    }
+
+    internal fun ServerGamePacketListenerImpl.sendReplayPacket(packet: Packet<*>) {
         (this as ReplayViewable).arcade_sendReplayViewerPacket(packet)
     }
 
-    public fun ServerGamePacketListenerImpl.startViewingReplay(viewer: ReplayViewer) {
+    internal fun ServerGamePacketListenerImpl.startViewingReplay(viewer: ReplayViewer) {
         (this as ReplayViewable).arcade_startViewingReplay(viewer)
     }
 
-    public fun ServerGamePacketListenerImpl.stopViewingReplay() {
+    internal fun ServerGamePacketListenerImpl.stopViewingReplay() {
         (this as ReplayViewable).arcade_stopViewingReplay()
-    }
-
-    public fun ServerGamePacketListenerImpl.getViewingReplay(): ReplayViewer? {
-        return (this as ReplayViewable).arcade_getViewingReplay()
     }
 }

@@ -25,8 +25,9 @@ import net.casual.arcade.replay.recorder.chunk.ReplayChunkRecorders
 import net.casual.arcade.replay.recorder.player.ReplayPlayerRecorder
 import net.casual.arcade.replay.recorder.player.ReplayPlayerRecorders
 import net.casual.arcade.replay.util.FileUtils.streamDirectoryEntriesOrEmpty
+import net.casual.arcade.replay.viewer.ReplayViewerSession
 import net.casual.arcade.replay.viewer.ReplayViewerSessions
-import net.casual.arcade.replay.viewer.ReplayViewerUtils.getViewingReplay
+import net.casual.arcade.replay.viewer.ReplayViewerUtils.getReplayViewer
 import net.casual.arcade.utils.ArcadeUtils
 import net.casual.arcade.utils.player.username
 import net.minecraft.commands.CommandBuildContext
@@ -122,6 +123,14 @@ public open class BasicReplayCommand(
         return ReplayChunkRecorders.create(area, path, format)
     }
 
+    protected open fun createSession(path: Path, player: ServerPlayer): ReplayViewerSession {
+        return ReplayViewerSessions.create(path, player)
+    }
+
+    protected open fun canJoin(session: ReplayViewerSession, player: ServerPlayer): Boolean {
+        return true
+    }
+
     private fun startPlayerReplay(context: CommandContext<CommandSourceStack>): Int {
         val player = EntityArgument.getPlayer(context, "player")
         val format = EnumArgument.getEnumeration<ReplayFormat>(context, "format")
@@ -180,7 +189,7 @@ public open class BasicReplayCommand(
         val name = StringArgument.getString(context, "name")
         val path = this.path.resolve(name)
         try {
-            val session = ReplayViewerSessions.create(path, context.source.playerOrException)
+            val session = this.createSession(path, context.source.playerOrException)
             session.start()
         } catch (e: Exception) {
             ArcadeUtils.logger.error("Failed to view replay", e)
@@ -192,8 +201,11 @@ public open class BasicReplayCommand(
         val name = StringArgument.getString(context, "owner")
         val session = ReplayViewerSessions.sessions().find { it.owner.player.username == name }
             ?: return context.source.fail("$name is not viewing a replay")
-        if (player.connection.getViewingReplay() != null) {
+        if (player.connection.getReplayViewer() != null) {
             return context.source.fail("You are already viewing a replay")
+        }
+        if (!this.canJoin(session, player)) {
+            return context.source.fail("You cannot join $name's replay")
         }
         session.join(player)
         return context.source.success("Joined $name's replay")
@@ -204,7 +216,7 @@ public open class BasicReplayCommand(
 
         val players = getStatusFor("Players", ReplayPlayerRecorders.recorders())
         val chunks = getStatusFor("Chunks", ReplayChunkRecorders.recorders())
-        val closing = listOf(ReplayPlayerRecorders.closing(), ReplayChunkRecorders.closing()).flatten()
+        val closing = ReplayPlayerRecorders.closing() + ReplayChunkRecorders.closing()
 
         for (player in players) {
             builder.append("${player}\n")
