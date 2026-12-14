@@ -28,7 +28,7 @@ plugins {
 }
 
 arcade {
-    version = "0.15.0-beta.11+26.4"
+    version = "0.15.0-beta.12+26.4"
     modules("arcade")
 }
 ```

@@ -6,7 +6,6 @@ package net.casual.arcade.replay.viewer
 
 import com.mojang.brigadier.Command
 import com.mojang.brigadier.CommandDispatcher
-import com.mojang.brigadier.arguments.FloatArgumentType
 import com.mojang.brigadier.builder.LiteralArgumentBuilder
 import com.mojang.brigadier.context.CommandContext
 import com.mojang.brigadier.tree.CommandNode
@@ -19,6 +18,7 @@ import net.casual.arcade.replay.viewer.ReplayViewerUtils.getViewingReplay
 import net.casual.arcade.utils.DateTimeUtils.formatHHMMSS
 import net.minecraft.ChatFormatting
 import net.minecraft.commands.*
+import net.minecraft.commands.arguments.FloatArgument
 import net.minecraft.commands.arguments.IntegerArgument
 import net.minecraft.commands.arguments.StringArgument
 import net.minecraft.commands.arguments.TimeArgument
@@ -61,7 +61,7 @@ public object ReplayViewerCommands {
                     executes(::stopViewingReplay)
                 }
                 literal("speed") {
-                    argument("multiplier", FloatArgumentType.floatArg(0.05F)) {
+                    argument("multiplier", FloatArgument.floatArg(0.05F)) {
                         executes(::setViewingReplaySpeed)
                     }
                 }
@@ -127,7 +127,7 @@ public object ReplayViewerCommands {
     }
 
     private fun setViewingReplaySpeed(context: CommandContext<CommandSourceStack>): Int {
-        val speed = FloatArgumentType.getFloat(context, "multiplier")
+        val speed = FloatArgument.getFloat(context, "multiplier")
         val viewer = context.source.getReplayViewer()
         viewer.setSpeed(speed)
         return context.source.success("Successfully set replay speed to $speed")
@@ -199,11 +199,11 @@ public object ReplayViewerCommands {
         }
         val component = Component.empty()
         val iter = markers.iterator()
-        for (marker in iter) {
-            val time = marker.timestamp.formatHHMMSS()
+        for ((val name, val timestamp) in iter) {
+            val time = timestamp.formatHHMMSS()
             component.append(Component.literal(time).withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD))
             component.append(": ")
-            component.append(Component.literal(marker.name ?: "Unnamed").withStyle(ChatFormatting.GREEN))
+            component.append(Component.literal(name ?: "Unnamed").withStyle(ChatFormatting.GREEN))
             if (iter.hasNext()) {
                 component.append("\n")
             }
