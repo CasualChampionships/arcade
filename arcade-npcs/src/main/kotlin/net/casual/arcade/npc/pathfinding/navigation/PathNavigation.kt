@@ -211,7 +211,15 @@ public open class PathNavigation(public val player: FakePlayer) {
     }
 
     protected open fun canRepath(): Boolean {
+        if (this.isBuildingMomentum()) {
+            return false
+        }
         return this.player.onGround() || this.player.isInWater || this.player.onClimbable()
+    }
+
+    private fun isBuildingMomentum(): Boolean {
+        val path = this.path ?: return false
+        return path.current?.requiresSprint == true || path.next?.requiresSprint == true
     }
 
     private fun follow(path: Path): Boolean {
