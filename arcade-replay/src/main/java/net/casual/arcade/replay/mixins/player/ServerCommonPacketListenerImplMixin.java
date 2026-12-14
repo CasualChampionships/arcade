@@ -58,7 +58,7 @@ public abstract class ServerCommonPacketListenerImplMixin {
         if (this instanceof ReplayViewable viewable) {
             ReplayViewer viewer = viewable.arcade_getViewingReplay();
             if (viewer != null) {
-                viewer.close();
+                viewer.onDisconnect();
             }
         }
     }

@@ -4,18 +4,23 @@
  */
 package net.casual.arcade.utils
 
+import com.mojang.authlib.GameProfile
 import io.netty.buffer.ByteBuf
 import io.netty.buffer.Unpooled
 import net.casual.arcade.util.mixins.ClientboundPlayerInfoUpdatePacketAccessor
 import net.minecraft.core.particles.ParticleOptions
 import net.minecraft.network.FriendlyByteBuf
+import net.minecraft.network.chat.Component
+import net.minecraft.network.chat.RemoteChatSession
 import net.minecraft.network.protocol.Packet
 import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket
 import net.minecraft.network.protocol.game.*
 import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket
-import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket.Action
-import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket.Entry
+import net.minecraft.resources.ResourceKey
 import net.minecraft.world.entity.Entity
+import net.minecraft.world.entity.EntityType
+import net.minecraft.world.level.GameType
+import net.minecraft.world.level.Level
 import net.minecraft.world.phys.Vec3
 import java.util.*
 
@@ -35,9 +40,25 @@ public fun ClientboundAddEntityPacket(entity: Entity): ClientboundAddEntityPacke
     )
 }
 
+public fun ClientboundAddEntityPacket.copy(
+    id: Int = this.id,
+    uuid: UUID = this.uuid,
+    x: Double = this.x,
+    y: Double = this.y,
+    z: Double = this.z,
+    xRot: Float = this.xRot,
+    yRot: Float = this.yRot,
+    type: EntityType<*> = this.type,
+    data: Int = this.data,
+    movement: Vec3 = this.movement,
+    yHeadRot: Double = this.yHeadRot.toDouble()
+): ClientboundAddEntityPacket {
+    return ClientboundAddEntityPacket(id, uuid, x, y, z, xRot, yRot, type, data, movement, yHeadRot)
+}
+
 public fun ClientboundPlayerInfoUpdatePacket(
-    actions: EnumSet<Action>,
-    entries: List<Entry>
+    actions: EnumSet<ClientboundPlayerInfoUpdatePacket.Action>,
+    entries: List<ClientboundPlayerInfoUpdatePacket.Entry>
 ): ClientboundPlayerInfoUpdatePacket {
     val packet = ClientboundPlayerInfoUpdatePacket(actions, listOf())
     @Suppress("KotlinConstantConditions")
@@ -79,6 +100,42 @@ public fun ClientboundRotateHeadPacket(entity: Int, rot: Byte): ClientboundRotat
     buf.writeVarInt(entity)
     buf.writeByte(rot.toInt())
     return ClientboundRotateHeadPacket.STREAM_CODEC.decode(buf)
+}
+
+public fun ClientboundLoginPacket.copy(
+    playerId: Int = this.playerId,
+    hardcore: Boolean = this.hardcore,
+    levels: Set<ResourceKey<Level>> = this.levels,
+    maxPlayers: Int = this.maxPlayers,
+    chunkRadius: Int = this.chunkRadius,
+    simulationDistance: Int = this.simulationDistance,
+    reducedDebugInfo: Boolean = this.reducedDebugInfo,
+    showDeathScreen: Boolean = this.showDeathScreen,
+    doLimitedCrafting: Boolean = this.doLimitedCrafting,
+    commonPlayerSpawnInfo: CommonPlayerSpawnInfo = this.commonPlayerSpawnInfo,
+    onlineMode: Boolean = this.onlineMode,
+    enforcesSecureChat: Boolean = this.enforcesSecureChat
+): ClientboundLoginPacket {
+    return ClientboundLoginPacket(
+        playerId, hardcore, levels, maxPlayers, chunkRadius, simulationDistance, reducedDebugInfo,
+        showDeathScreen, doLimitedCrafting, commonPlayerSpawnInfo, onlineMode, enforcesSecureChat
+    )
+}
+
+public fun ClientboundPlayerInfoUpdatePacket.Entry.copy(
+    profileId: UUID = this.profileId,
+    profile: GameProfile? = this.profile,
+    listed: Boolean = this.listed,
+    latency: Int = this.latency,
+    gameMode: GameType = this.gameMode,
+    displayName: Component? = this.displayName,
+    showHat: Boolean = this.showHat,
+    listOrder: Int = this.listOrder,
+    chatSession: RemoteChatSession.Data? = this.chatSession
+): ClientboundPlayerInfoUpdatePacket.Entry {
+    return ClientboundPlayerInfoUpdatePacket.Entry(
+        profileId, profile, listed, latency, gameMode, displayName, showHat, listOrder, chatSession
+    )
 }
 
 public fun Packet<*>.asClientGamePacket(): Packet<ClientGamePacketListener> {

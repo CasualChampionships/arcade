@@ -24,7 +24,7 @@ import net.casual.arcade.replay.recorder.chunk.ReplayChunkRecorders
 import net.casual.arcade.replay.recorder.player.ReplayPlayerRecorder
 import net.casual.arcade.replay.recorder.player.ReplayPlayerRecorders
 import net.casual.arcade.replay.util.FileUtils.streamDirectoryEntriesOrEmpty
-import net.casual.arcade.replay.viewer.ReplayViewers
+import net.casual.arcade.replay.viewer.ReplayViewerSessions
 import net.casual.arcade.utils.ArcadeUtils
 import net.minecraft.commands.CommandBuildContext
 import net.minecraft.commands.CommandSourceStack
@@ -171,8 +171,8 @@ public open class BasicReplayCommand(
         val name = StringArgument.getString(context, "name")
         val path = this.path.resolve(name)
         try {
-            val viewer = ReplayViewers.create(path, context.source.playerOrException)
-            viewer.start()
+            val session = ReplayViewerSessions.create(path, context.source.playerOrException)
+            session.start()
         } catch (e: Exception) {
             ArcadeUtils.logger.error("Failed to view replay", e)
         }

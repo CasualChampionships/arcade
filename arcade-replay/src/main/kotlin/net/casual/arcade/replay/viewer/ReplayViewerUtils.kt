@@ -7,17 +7,12 @@ package net.casual.arcade.replay.viewer
 import io.netty.buffer.ByteBuf
 import io.netty.buffer.Unpooled
 import net.casual.arcade.replay.ducks.ReplayViewable
-import net.casual.arcade.replay.mixins.viewer.ClientboundPlayerInfoUpdatePacketAccessor
 import net.minecraft.network.FriendlyByteBuf
 import net.minecraft.network.ProtocolInfo
 import net.minecraft.network.protocol.Packet
 import net.minecraft.network.protocol.configuration.ConfigurationProtocols
 import net.minecraft.network.protocol.game.ClientGamePacketListener
-import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket
-import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket.Action
-import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket.Entry
 import net.minecraft.server.network.ServerGamePacketListenerImpl
-import java.util.*
 import com.replaymod.replaystudio.protocol.Packet as ReplayPacket
 
 public object ReplayViewerUtils {
@@ -80,15 +75,5 @@ public object ReplayViewerUtils {
 
     public fun ServerGamePacketListenerImpl.getViewingReplay(): ReplayViewer? {
         return (this as ReplayViewable).arcade_getViewingReplay()
-    }
-
-    public fun createClientboundPlayerInfoUpdatePacket(
-        actions: EnumSet<Action>,
-        entries: List<Entry>
-    ): ClientboundPlayerInfoUpdatePacket {
-        val packet = ClientboundPlayerInfoUpdatePacket(actions, listOf())
-        @Suppress("KotlinConstantConditions")
-        (packet as ClientboundPlayerInfoUpdatePacketAccessor).arcade_setEntries(entries)
-        return packet
     }
 }

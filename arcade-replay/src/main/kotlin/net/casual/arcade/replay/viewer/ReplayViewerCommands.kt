@@ -47,11 +47,9 @@ public object ReplayViewerCommands {
     }
 
     public fun handleCommand(command: String, viewer: ReplayViewer) {
-        viewer.server.execute {
-            val source = viewer.player.createCommandSourceStack().withSource(ReplayViewerCommandSource(viewer))
-            val result = this.parseBox.parse(command, ParseContext.of(source))
-            Commands.performCommand(source, result, command)
-        }
+        val source = viewer.player.createCommandSourceStack().withSource(ReplayViewerCommandSource(viewer))
+        val result = this.parseBox.parse(command, ParseContext.of(source))
+        Commands.performCommand(source, result, command)
     }
 
     private fun createReplayViewCommand(): LiteralArgumentBuilder<CommandSourceStack> {
@@ -122,21 +120,21 @@ public object ReplayViewerCommands {
     }
 
     private fun stopViewingReplay(context: CommandContext<CommandSourceStack>): Int {
-        context.source.getReplayViewer().stop()
+        context.source.getReplayViewer().session.close()
         return Command.SINGLE_SUCCESS
     }
 
     private fun setViewingReplaySpeed(context: CommandContext<CommandSourceStack>): Int {
         val speed = FloatArgument.getFloat(context, "multiplier")
         val viewer = context.source.getReplayViewer()
-        viewer.setSpeed(speed)
+        viewer.session.setSpeed(speed)
         return context.source.success("Successfully set replay speed to $speed")
     }
 
     private fun pauseViewingReplay(context: CommandContext<CommandSourceStack>, paused: Boolean): Int {
         val viewer = context.source.getReplayViewer()
         val verb = if (paused) "paused" else "unpaused"
-        if (viewer.setPaused(paused)) {
+        if (viewer.session.setPaused(paused)) {
             return context.source.success("Successfully $verb replay")
         }
         return context.source.fail("Replay was already $verb")
@@ -144,7 +142,7 @@ public object ReplayViewerCommands {
 
     private fun restartViewingReplay(context: CommandContext<CommandSourceStack>): Int {
         val viewer = context.source.getReplayViewer()
-        viewer.jumpTo(Duration.ZERO)
+        viewer.session.jumpTo(Duration.ZERO)
         return context.source.success("Successfully restarted replay")
     }
 
@@ -166,7 +164,7 @@ public object ReplayViewerCommands {
 
     private fun resetCamera(context: CommandContext<CommandSourceStack>): Int {
         val viewer = context.source.getReplayViewer()
-        viewer.resetCamera()
+        viewer.resetCameraToLastPlayerPosition()
         return context.source.success("Successfully reset camera")
     }
 
@@ -176,7 +174,7 @@ public object ReplayViewerCommands {
         offset: Int = IntegerArgument.getInteger(context, "offset")
     ): Int {
         val viewer = context.source.getReplayViewer()
-        if (viewer.jumpToMarker(name, (offset * 50).milliseconds)) {
+        if (viewer.session.jumpToMarker(name, (offset * 50).milliseconds)) {
             return context.source.success("Successfully jumped to marker")
         }
         return context.source.fail("No such marker found, or offset too large")
@@ -185,7 +183,7 @@ public object ReplayViewerCommands {
     private fun jumpTo(context: CommandContext<CommandSourceStack>): Int {
         val viewer = context.source.getReplayViewer()
         val time = IntegerArgument.getInteger(context, "timestamp")
-        if (viewer.jumpTo((time * 50).milliseconds)) {
+        if (viewer.session.jumpTo((time * 50).milliseconds)) {
             return context.source.success("Successfully jumped to timestamp")
         }
         return context.source.fail("Timestamp provided was outside of recording")
@@ -193,7 +191,7 @@ public object ReplayViewerCommands {
 
     private fun listMarkers(context: CommandContext<CommandSourceStack>): Int {
         val viewer = context.source.getReplayViewer()
-        val markers = viewer.getMarkers()
+        val markers = viewer.session.getMarkers()
         if (markers.isEmpty()) {
             return context.source.success("Replay has no markers")
         }
