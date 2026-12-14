@@ -96,7 +96,7 @@ public open class BasicReplayCommand(
             }
             literal("join") {
                 argument("owner", StringArgument.word()) {
-                    suggests { _ -> ReplayViewerSessions.sessions().map { it.owner.player.username } }
+                    suggests { _ -> getJoinableViewableReplayOwners() }
                     executes(::joinReplay)
                 }
             }
@@ -204,7 +204,7 @@ public open class BasicReplayCommand(
         if (player.connection.getReplayViewer() != null) {
             return context.source.fail("You are already viewing a replay")
         }
-        if (!this.canJoin(session, player)) {
+        if (!session.settings.session.canOthersJoin || !this.canJoin(session, player)) {
             return context.source.fail("You cannot join $name's replay")
         }
         session.join(player)
@@ -254,6 +254,12 @@ public open class BasicReplayCommand(
             return lines
         }
         return listOf("Not Currently Recording $type")
+    }
+
+    private fun getJoinableViewableReplayOwners(): List<String> {
+        return ReplayViewerSessions.sessions()
+            .filter { it.settings.session.canOthersJoin }
+            .map { it.owner.player.username }
     }
 
     @Suppress("UnusedParameter")

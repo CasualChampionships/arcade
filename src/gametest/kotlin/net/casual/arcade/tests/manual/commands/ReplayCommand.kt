@@ -17,6 +17,10 @@ import net.casual.arcade.replay.recorder.player.ReplayPlayerRecorders
 import net.casual.arcade.replay.recorder.settings.SimpleRecorderSettings
 import net.casual.arcade.pack.PackInfo
 import net.casual.arcade.pack.utils.ResourcePackUtils.sendResourcePack
+import net.casual.arcade.replay.viewer.ReplayViewerSession
+import net.casual.arcade.replay.viewer.ReplayViewerSessions
+import net.casual.arcade.replay.viewer.settings.ReplayViewerSettings
+import net.casual.arcade.replay.viewer.settings.SimpleReplayViewerSettings
 import net.casual.arcade.utils.ArcadeUtils
 import net.casual.arcade.utils.network.ResolvableURL
 import net.minecraft.commands.CommandBuildContext
@@ -49,6 +53,16 @@ object ReplayCommand: BasicReplayCommand(ArcadeUtils.path.resolve("replays").cre
         return ReplayPlayerRecorders.create(
             player, path, format, SimpleRecorderSettings.DEFAULT.copy(recordVoiceChat = true, recordHotbar = true)
         )
+    }
+
+    override fun createSession(
+        path: Path,
+        player: ServerPlayer
+    ): ReplayViewerSession {
+        val settings = SimpleReplayViewerSettings.DEFAULT.copy(
+            session = ReplayViewerSettings.Session.DEFAULT
+        )
+        return ReplayViewerSessions.create(path, player, settings)
     }
 
     private fun pushResourcePack(context: CommandContext<CommandSourceStack>): Int {

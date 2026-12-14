@@ -82,6 +82,10 @@ public object ReplayViewerUtils {
         return this.requiresPlayer { player -> player.connection.getReplayViewer()?.isOwner == true }
     }
 
+    public fun <T: ArgumentBuilder<CommandSourceStack, T>> ArgumentBuilder<CommandSourceStack, T>.requiresReplayControl(): T {
+        return this.requiresPlayer { player -> player.connection.getReplayViewer()?.canControl == true }
+    }
+
     internal fun ServerGamePacketListenerImpl.sendReplayPacket(packet: Packet<*>) {
         (this as ReplayViewable).arcade_sendReplayViewerPacket(packet)
     }

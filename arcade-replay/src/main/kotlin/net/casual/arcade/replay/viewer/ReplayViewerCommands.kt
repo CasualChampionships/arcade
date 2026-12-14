@@ -13,6 +13,7 @@ import net.casual.arcade.commands.utils.fail
 import net.casual.arcade.commands.utils.literal
 import net.casual.arcade.commands.utils.success
 import net.casual.arcade.replay.viewer.ReplayViewerUtils.getReplayViewer
+import net.casual.arcade.replay.viewer.ReplayViewerUtils.requiresReplayControl
 import net.casual.arcade.replay.viewer.ReplayViewerUtils.requiresReplayOwner
 import net.casual.arcade.utils.DateTimeUtils.formatHHMMSS
 import net.casual.arcade.utils.component.*
@@ -40,21 +41,21 @@ public open class ReplayViewerCommands: CommandTree<CommandSourceStack> {
                     executes(::leaveViewingReplay)
                 }
                 literal("speed") {
-                    requiresReplayOwner()
+                    requiresReplayControl()
                     argument("multiplier", FloatArgument.floatArg(0.05F)) {
                         executes(::setViewingReplaySpeed)
                     }
                 }
                 literal("pause") {
-                    requiresReplayOwner()
+                    requiresReplayControl()
                     executes { pauseViewingReplay(it, true) }
                 }
                 literal("unpause") {
-                    requiresReplayOwner()
+                    requiresReplayControl()
                     executes { pauseViewingReplay(it, false) }
                 }
                 literal("restart") {
-                    requiresReplayOwner()
+                    requiresReplayControl()
                     executes(::restartViewingReplay)
                 }
                 literal("progress") {
@@ -71,7 +72,7 @@ public open class ReplayViewerCommands: CommandTree<CommandSourceStack> {
                     }
                 }
                 literal("jump") {
-                    requiresReplayOwner()
+                    requiresReplayControl()
                     literal("to") {
                         literal("marker") {
                             literal("unnamed") {

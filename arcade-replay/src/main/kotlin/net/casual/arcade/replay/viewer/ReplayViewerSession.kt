@@ -151,6 +151,7 @@ public class ReplayViewerSession internal constructor(
 
     public fun join(player: ServerPlayer): ReplayViewer {
         check(this.started && !this.isClosed) { "Cannot join a replay session that isn't running" }
+        check(this.settings.session.canOthersJoin) { "Cannot join a replay session that doesn't allow others to join" }
         require(player.connection.getReplayViewer() == null) { "Player is already viewing a replay" }
 
         val viewer = ReplayViewer(this, player.connection)

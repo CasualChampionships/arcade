@@ -75,6 +75,9 @@ public class ReplayViewer internal constructor(
     public val isOwner: Boolean
         get() = this.session.owner === this
 
+    public val canControl: Boolean
+        get() = this.isOwner || this.session.settings.session.canOthersControl
+
     @Synchronized
     public fun showProgress(): Boolean {
         if (this.progressVisible) {
