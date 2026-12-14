@@ -101,7 +101,7 @@ public class ReplayViewer internal constructor(
     @Internal
     public fun onDisconnect() {
         this.disconnected = true
-        this.session.close()
+        this.session.leave(this)
     }
 
     internal fun setForReplayView() {
@@ -181,7 +181,7 @@ public class ReplayViewer internal constructor(
             else -> return false
         }
         this.server.execute {
-            if (!this.session.isClosed) {
+            if (this.session.viewers().contains(this)) {
                 ReplayViewerCommands.handleCommand(command, this)
             }
         }

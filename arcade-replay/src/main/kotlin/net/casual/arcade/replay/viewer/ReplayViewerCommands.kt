@@ -58,6 +58,9 @@ public object ReplayViewerCommands {
                 literal("close") {
                     executes(::stopViewingReplay)
                 }
+                literal("leave") {
+                    executes(::leaveViewingReplay)
+                }
                 literal("speed") {
                     argument("multiplier", FloatArgument.floatArg(0.05F)) {
                         executes(::setViewingReplaySpeed)
@@ -121,6 +124,12 @@ public object ReplayViewerCommands {
 
     private fun stopViewingReplay(context: CommandContext<CommandSourceStack>): Int {
         context.source.getReplayViewer().session.close()
+        return Command.SINGLE_SUCCESS
+    }
+
+    private fun leaveViewingReplay(context: CommandContext<CommandSourceStack>): Int {
+        val viewer = context.source.getReplayViewer()
+        viewer.session.leave(viewer.player)
         return Command.SINGLE_SUCCESS
     }
 

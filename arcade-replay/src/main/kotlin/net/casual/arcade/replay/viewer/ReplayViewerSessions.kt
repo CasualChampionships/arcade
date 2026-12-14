@@ -5,6 +5,7 @@
 package net.casual.arcade.replay.viewer
 
 import net.casual.arcade.replay.io.ReplayFormat
+import net.casual.arcade.replay.viewer.ReplayViewerUtils.getViewingReplay
 import net.casual.arcade.utils.player.server
 import net.minecraft.server.level.ServerPlayer
 import java.nio.file.Path
@@ -16,7 +17,7 @@ public object ReplayViewerSessions {
 
     @JvmStatic
     public fun create(path: Path, owner: ServerPlayer): ReplayViewerSession {
-        if (this.get(owner.uuid) != null) {
+        if (this.get(owner.uuid) != null || owner.connection.getViewingReplay() != null) {
             throw IllegalArgumentException("Player is already viewing a replay")
         }
 

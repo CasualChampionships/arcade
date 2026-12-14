@@ -16,6 +16,7 @@ import net.casual.arcade.commands.utils.executes
 import net.casual.arcade.commands.utils.fail
 import net.casual.arcade.commands.utils.literal
 import net.casual.arcade.commands.utils.success
+import net.casual.arcade.commands.utils.suggests
 import net.casual.arcade.replay.io.ReplayFormat
 import net.casual.arcade.replay.recorder.ReplayRecorder
 import net.casual.arcade.replay.recorder.chunk.ChunkArea
@@ -25,7 +26,9 @@ import net.casual.arcade.replay.recorder.player.ReplayPlayerRecorder
 import net.casual.arcade.replay.recorder.player.ReplayPlayerRecorders
 import net.casual.arcade.replay.util.FileUtils.streamDirectoryEntriesOrEmpty
 import net.casual.arcade.replay.viewer.ReplayViewerSessions
+import net.casual.arcade.replay.viewer.ReplayViewerUtils.getViewingReplay
 import net.casual.arcade.utils.ArcadeUtils
+import net.casual.arcade.utils.player.username
 import net.minecraft.commands.CommandBuildContext
 import net.minecraft.commands.CommandSourceStack
 import net.minecraft.commands.arguments.EntityArgument
@@ -88,6 +91,12 @@ public open class BasicReplayCommand(
                 argument("name", StringArgument.string()) {
                     suggests(SuggestionProviders.serverOnly(::suggestViewableReplays))
                     executes(::viewReplay)
+                }
+            }
+            literal("join") {
+                argument("owner", StringArgument.word()) {
+                    suggests { _ -> ReplayViewerSessions.sessions().map { it.owner.player.username } }
+                    executes(::joinReplay)
                 }
             }
             literal("status") {
@@ -176,6 +185,18 @@ public open class BasicReplayCommand(
         } catch (e: Exception) {
             ArcadeUtils.logger.error("Failed to view replay", e)
         }
+    }
+
+    private fun joinReplay(context: CommandContext<CommandSourceStack>): Int {
+        val player = context.source.playerOrException
+        val name = StringArgument.getString(context, "owner")
+        val session = ReplayViewerSessions.sessions().find { it.owner.player.username == name }
+            ?: return context.source.fail("$name is not viewing a replay")
+        if (player.connection.getViewingReplay() != null) {
+            return context.source.fail("You are already viewing a replay")
+        }
+        session.join(player)
+        return context.source.success("Joined $name's replay")
     }
 
     private fun queryReplayStatuses(context: CommandContext<CommandSourceStack>): Int {
