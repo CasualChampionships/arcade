@@ -5,6 +5,7 @@
 package net.casual.arcade.replay.viewer
 
 import net.casual.arcade.replay.io.ReplayFormat
+import net.casual.arcade.utils.player.server
 import net.minecraft.server.level.ServerPlayer
 import java.nio.file.Path
 import java.util.*
@@ -22,7 +23,7 @@ public object ReplayViewers {
         val format = ReplayFormat.formatOf(path)
             ?: throw IllegalStateException("Tried to read unknown replay file type: ${path.extension}")
 
-        val viewer = ReplayViewer(format.reader(path), player.connection)
+        val viewer = ReplayViewer(format.reader(path, player.server.registryAccess()), player.connection)
         this.viewers[player.uuid] = viewer
         return viewer
     }

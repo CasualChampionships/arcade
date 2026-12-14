@@ -12,10 +12,10 @@ import net.casual.arcade.replay.io.writer.ReplayWriter
 import net.casual.arcade.replay.io.writer.flashback.FlashbackWriter
 import net.casual.arcade.replay.io.writer.replay_mod.ReplayModWriter
 import net.casual.arcade.replay.recorder.ReplayRecorder
-import net.casual.arcade.replay.viewer.ReplayViewer
 import net.casual.arcade.utils.string.PascalCase
 import net.casual.arcade.utils.string.SnakeCase
 import net.casual.arcade.utils.string.convertCasing
+import net.minecraft.core.RegistryAccess
 import net.minecraft.util.StringRepresentable
 import java.nio.file.Path
 
@@ -33,10 +33,10 @@ public enum class ReplayFormat(
         }
     }
 
-    public fun reader(path: Path): (ReplayViewer) -> ReplayReader {
+    public fun reader(path: Path, registries: RegistryAccess): ReplayReader {
         return when (this) {
-            ReplayMod -> ({ ReplayModReader(it, path) })
-            Flashback -> ({ FlashbackReader(it, path)})
+            ReplayMod -> ReplayModReader(path, registries)
+            Flashback -> FlashbackReader(path, registries)
         }
     }
 

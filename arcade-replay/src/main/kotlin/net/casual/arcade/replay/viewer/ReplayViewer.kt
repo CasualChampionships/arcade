@@ -33,8 +33,6 @@ import net.casual.arcade.utils.player.server
 import net.minecraft.client.Minecraft
 import net.minecraft.core.UUIDUtil
 import net.minecraft.network.ConnectionProtocol
-import net.minecraft.network.ProtocolInfo
-import net.minecraft.network.RegistryFriendlyByteBuf
 import net.minecraft.network.chat.Component
 import net.minecraft.network.protocol.Packet
 import net.minecraft.network.protocol.common.ClientboundResourcePackPopPacket
@@ -68,10 +66,10 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
 public class ReplayViewer internal constructor(
-    supplier: (ReplayViewer) -> ReplayReader,
+    private val reader: ReplayReader,
     public val connection: ServerGamePacketListenerImpl
 ) {
-    private val reader = supplier.invoke(this)
+    private val cursor = this.reader.createCursor()
     private val markers by lazy { this.reader.readMarkers() }
 
     private val packs = ReplayViewerPackProvider(this)
@@ -100,10 +98,6 @@ public class ReplayViewer internal constructor(
     private var target = Duration.ZERO
 
     private var position = Vec3.ZERO
-
-    public val gameProtocol: ProtocolInfo<ClientGamePacketListener> = GameProtocols.CLIENTBOUND_TEMPLATE.bind(
-        RegistryFriendlyByteBuf.decorator(this.server.registryAccess())
-    )
 
     public val server: MinecraftServer
         get() = this.player.server
@@ -145,6 +139,7 @@ public class ReplayViewer internal constructor(
 
         this.coroutineScope.coroutineContext.cancelChildren()
         this.coroutineScope.launch {
+            cursor.close()
             reader.close()
         }
         this.coroutineContext.close()
@@ -159,7 +154,7 @@ public class ReplayViewer internal constructor(
         }
 
         this.coroutineScope.launch {
-            if (reader.jumpTo(timestamp) || progress > timestamp) {
+            if (cursor.jumpTo(timestamp) || progress > timestamp) {
                 restart()
             }
             target = timestamp
@@ -216,10 +211,6 @@ public class ReplayViewer internal constructor(
         return false
     }
 
-    public fun getResourcePackUrl(hash: String): String {
-        return this.packs.url(hash)
-    }
-
     public fun getResourcePack(hash: String): InputStream? {
         return this.reader.readResourcePack(hash)
     }
@@ -228,10 +219,6 @@ public class ReplayViewer internal constructor(
         this.send(ClientboundPlayerPositionPacket(
             0, PositionMoveRotation(this.position, Vec3.ZERO, 0.0F, 0.0F), setOf()
         ))
-    }
-
-    public fun markForTeleportation() {
-        this.teleported = false
     }
 
     private fun handleServerboundPacket(packet: Packet<*>): Boolean {
@@ -280,24 +267,24 @@ public class ReplayViewer internal constructor(
 
     private suspend fun streamReplay(active: Supplier<Boolean>) {
         var lastTime = Duration.ZERO
-        val iterator = this.reader.readPackets().iterator()
+        val iterator = this.cursor.readPackets().iterator()
         while (active.get() && iterator.hasNext()) {
             val element = iterator.next()
 
-            element.use { (protocol, packet, time) ->
-                if (protocol == ConnectionProtocol.PLAY && time > this.target) {
-                    delay((time - lastTime) / this.speedMultiplier.toDouble())
+            element.use { (protocol, packet, timestamp, teleported) ->
+                if (protocol == ConnectionProtocol.PLAY && timestamp > this.target) {
+                    delay((timestamp - lastTime) / this.speedMultiplier.toDouble())
                 }
 
                 while (this.shouldPauseStreaming()) {
                     delay(50.milliseconds)
                 }
 
-                this.playbackPacket(protocol, packet, time, active)
+                this.playbackPacket(protocol, packet, timestamp, teleported, active)
 
                 if (protocol == ConnectionProtocol.PLAY) {
-                    this.updateProgress(time)
-                    lastTime = time
+                    this.updateProgress(timestamp)
+                    lastTime = timestamp
                 }
             }
         }
@@ -307,6 +294,7 @@ public class ReplayViewer internal constructor(
         protocol: ConnectionProtocol,
         packet: Packet<*>,
         time: Duration,
+        teleported: Boolean,
         active: Supplier<Boolean>
     ) {
         // We don't reconfigure the client, so we just ignore config packets,
@@ -315,7 +303,7 @@ public class ReplayViewer internal constructor(
             return
         }
 
-        if (this.shouldSendPacket(packet, time)) {
+        if (this.shouldSendPacket(packet, time, teleported)) {
             val modified = modifyPacketForViewer(packet)
             this.onSendPacket(modified)
             if (!active.get()) {
@@ -492,7 +480,7 @@ public class ReplayViewer internal constructor(
         ))
     }
 
-    private fun shouldSendPacket(packet: Packet<*>, time: Duration): Boolean {
+    private fun shouldSendPacket(packet: Packet<*>, time: Duration, teleportsViewer: Boolean): Boolean {
         return when (packet) {
             // We don't want the viewing player to be able to die
             is ClientboundSetHealthPacket -> false
@@ -505,7 +493,7 @@ public class ReplayViewer internal constructor(
                 // later positions will teleport the viewer which we don't want
                 val teleported = this.teleported
                 this.teleported = true
-                !teleported || time < this.target
+                !teleported || teleportsViewer || time < this.target
             }
             else -> true
         }
@@ -531,7 +519,7 @@ public class ReplayViewer internal constructor(
                 }
             }
             is ClientboundPlayerInfoRemovePacket -> this.players.removeAll(packet.profileIds.toSet())
-            is ClientboundRespawnPacket -> this.teleported = false
+            is ClientboundLoginPacket, is ClientboundRespawnPacket -> this.teleported = false
         }
     }
 
@@ -623,6 +611,10 @@ public class ReplayViewer internal constructor(
             val message = packet.unsignedContent.getOrElse { Component.literal(packet.body.content) }
             val decorated = packet.chatType.decorate(message)
             return ClientboundSystemChatPacket(decorated, false)
+        }
+        if (packet is ClientboundResourcePackPushPacket && packet.url == ReplayReader.EMBEDDED_RESOURCE_PACK_URL) {
+            val url = this.packs.url(packet.hash)
+            return ClientboundResourcePackPushPacket(packet.id, url, packet.hash, packet.required, packet.prompt)
         }
         if (packet is ClientboundTickingStatePacket) {
             this.tickSpeed = packet.tickRate
