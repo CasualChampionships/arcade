@@ -6,36 +6,28 @@ package net.casual.arcade.replay.viewer
 
 import it.unimi.dsi.fastutil.ints.IntArrayList
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet
-import it.unimi.dsi.fastutil.ints.IntSets
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet
-import it.unimi.dsi.fastutil.longs.LongSets
-import kotlinx.coroutines.*
+import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet
+import kotlinx.atomicfu.atomic
 import net.casual.arcade.events.GlobalEventHandler
 import net.casual.arcade.events.server.player.PlayerServerboundPacketEvent
 import net.casual.arcade.events.utils.register
 import net.casual.arcade.pack.PackInfo
 import net.casual.arcade.pack.PackState
-import net.casual.arcade.pack.host.GlobalPackHost
 import net.casual.arcade.pack.utils.ResourcePackUtils
 import net.casual.arcade.pack.utils.ResourcePackUtils.toPushPacket
 import net.casual.arcade.replay.io.reader.ReplayReader
 import net.casual.arcade.replay.mixins.viewer.EntityInvoker
 import net.casual.arcade.replay.recorder.rejoin.RejoinedReplayPlayer
-import net.casual.arcade.replay.util.ReplayMarker
-import net.casual.arcade.replay.viewer.ReplayViewerUtils.getViewingReplay
+import net.casual.arcade.replay.viewer.ReplayViewerUtils.getReplayViewer
 import net.casual.arcade.replay.viewer.ReplayViewerUtils.sendReplayPacket
 import net.casual.arcade.replay.viewer.ReplayViewerUtils.startViewingReplay
 import net.casual.arcade.replay.viewer.ReplayViewerUtils.stopViewingReplay
-import net.casual.arcade.utils.ArcadeUtils
-import net.casual.arcade.utils.DateTimeUtils.formatHHMMSS
-import net.casual.arcade.utils.component.*
+import net.casual.arcade.utils.ClientboundPlayerInfoUpdatePacket
+import net.casual.arcade.utils.copy
 import net.casual.arcade.utils.player.server
-import net.minecraft.client.Minecraft
+import net.casual.arcade.utils.scoreboard.DummyScoreboard
 import net.minecraft.core.UUIDUtil
-import net.minecraft.network.ConnectionProtocol
-import net.minecraft.network.ProtocolInfo
-import net.minecraft.network.RegistryFriendlyByteBuf
-import net.minecraft.network.chat.Component
 import net.minecraft.network.protocol.Packet
 import net.minecraft.network.protocol.common.ClientboundResourcePackPopPacket
 import net.minecraft.network.protocol.common.ClientboundResourcePackPushPacket
@@ -43,67 +35,36 @@ import net.minecraft.network.protocol.game.*
 import net.minecraft.network.protocol.game.ClientboundGameEventPacket.CHANGE_GAME_MODE
 import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket.Action
 import net.minecraft.server.MinecraftServer
-import net.minecraft.server.level.ServerBossEvent
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.server.network.ServerGamePacketListenerImpl
-import net.minecraft.world.BossEvent.BossBarColor
-import net.minecraft.world.BossEvent.BossBarOverlay
+import net.minecraft.util.StringUtil
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.PositionMoveRotation
-import net.minecraft.world.entity.Relative
 import net.minecraft.world.level.ChunkPos
 import net.minecraft.world.level.GameType
 import net.minecraft.world.phys.Vec3
 import net.minecraft.world.scores.DisplaySlot
-import net.minecraft.world.scores.Objective
-import net.minecraft.world.scores.Scoreboard
-import net.minecraft.world.scores.criteria.ObjectiveCriteria
-import java.io.InputStream
+import org.jetbrains.annotations.ApiStatus.Internal
 import java.util.*
-import java.util.function.Supplier
-import kotlin.io.path.nameWithoutExtension
-import kotlin.jvm.optionals.getOrElse
-import kotlin.math.abs
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.milliseconds
 
 public class ReplayViewer internal constructor(
-    supplier: (ReplayViewer) -> ReplayReader,
+    public val session: ReplayViewerSession,
     public val connection: ServerGamePacketListenerImpl
 ) {
-    private val reader = supplier.invoke(this)
-    private val markers by lazy { this.reader.readMarkers() }
-
-    private val packs = ReplayViewerPackProvider(this)
-
-    private var started = false
-    private var teleported = false
-
-    @OptIn(DelicateCoroutinesApi::class, ExperimentalCoroutinesApi::class)
-    private val coroutineContext: ExecutorCoroutineDispatcher = newSingleThreadContext("replay-viewer")
-    private val coroutineScope = CoroutineScope(this.coroutineContext + Job())
-
-    private var tickSpeed = 20.0F
-    private var tickFrozen = false
-
-    private val chunks = LongSets.synchronize(LongOpenHashSet())
-    private val entities = IntSets.synchronize(IntOpenHashSet())
-    private val players = Collections.synchronizedList(ArrayList<UUID>())
-    private val objectives = Collections.synchronizedCollection(ArrayList<String>())
-
-    private val bossbar = ServerBossEvent(UUID.randomUUID(), Component.empty(), BossBarColor.BLUE, BossBarOverlay.PROGRESS)
+    private val chunks = LongOpenHashSet()
+    private val entities = IntOpenHashSet()
+    private val players = ObjectOpenHashSet<UUID>()
+    private val objectives = ObjectOpenHashSet<String>()
 
     private val previousPacks = ArrayList<PackInfo>()
+    private val suggestionRequest = atomic<ServerboundCommandSuggestionPacket?>(null)
 
-    private var lastSentProgress = Duration.INFINITE
-    private var progress = Duration.ZERO
-    private var target = Duration.ZERO
+    private var forceResetCamera = true
+    private var progressVisible = this.session.settings.showProgress
 
-    private var position = Vec3.ZERO
-
-    public val gameProtocol: ProtocolInfo<ClientGamePacketListener> = GameProtocols.CLIENTBOUND_TEMPLATE.bind(
-        RegistryFriendlyByteBuf.decorator(this.server.registryAccess())
-    )
+    @Volatile
+    internal var disconnected: Boolean = false
+        private set
 
     public val server: MinecraftServer
         get() = this.player.server
@@ -111,263 +72,223 @@ public class ReplayViewer internal constructor(
     public val player: ServerPlayer
         get() = this.connection.player
 
-    public var speedMultiplier: Float = 1.0F
-        private set
-    public var paused: Boolean = false
-        private set
+    public val isOwner: Boolean
+        get() = this.session.owner === this
 
-    public fun start() {
-        if (this.started) {
-            return
-        }
-        if (this.connection.getViewingReplay() != null) {
-            ArcadeUtils.logger.error("Player ${this.player.scoreboardName} tried watching 2 replays at once?!")
-            return
-        }
+    public val canControl: Boolean
+        get() = this.isOwner || this.session.settings.session.canOthersControl
 
-        GlobalPackHost.add(this.packs)
-
-        this.started = true
-        this.setForReplayView()
-
-        this.restart()
-    }
-
-    public fun stop() {
-        this.close()
-
-        this.removeReplayState()
-        this.addBackToServer()
-    }
-
-    public fun close() {
-        GlobalPackHost.remove(this.packs)
-
-        this.coroutineScope.coroutineContext.cancelChildren()
-        this.coroutineScope.launch {
-            reader.close()
-        }
-        this.coroutineContext.close()
-        this.connection.stopViewingReplay()
-
-        ReplayViewers.remove(this.player.uuid)
-    }
-
-    public fun jumpTo(timestamp: Duration): Boolean {
-        if (timestamp.isNegative() || timestamp > this.reader.duration) {
-            return false
-        }
-
-        this.coroutineScope.launch {
-            if (reader.jumpTo(timestamp) || progress > timestamp) {
-                restart()
-            }
-            target = timestamp
-        }
-        return true
-    }
-
-    public fun jumpToMarker(name: String?, offset: Duration): Boolean {
-        val markers = this.markers[name].sortedBy { it.timestamp }
-        if (markers.isEmpty()) {
-            return false
-        }
-        val marker = markers.firstOrNull { it.timestamp > this.progress } ?: markers.first()
-        return this.jumpTo(marker.timestamp + offset)
-    }
-
-    public fun getMarkers(): List<ReplayMarker> {
-        return this.markers.values().sortedBy { it.timestamp }
-    }
-
-    public fun setSpeed(speed: Float) {
-        if (speed <= 0) {
-            throw IllegalArgumentException("Cannot set non-positive speed multiplier!")
-        }
-        this.speedMultiplier = speed
-        this.sendTickingState()
-    }
-
-    public fun setPaused(paused: Boolean): Boolean {
-        if (this.paused == paused) {
-            return false
-        }
-        this.paused = paused
-        this.sendTickingState()
-        this.updateProgress(this.progress)
-        return true
-    }
-
+    @Synchronized
     public fun showProgress(): Boolean {
-        if (!this.bossbar.isVisible) {
-            this.bossbar.isVisible = true
-            this.send(ClientboundBossEventPacket.createAddPacket(this.bossbar))
-            return true
+        if (this.progressVisible) {
+            return false
         }
-        return false
+        this.progressVisible = true
+        this.send(ClientboundBossEventPacket.createAddPacket(this.session.bossbar))
+        return true
     }
 
+    @Synchronized
     public fun hideProgress(): Boolean {
-        if (this.bossbar.isVisible) {
-            this.bossbar.isVisible = false
-            this.send(ClientboundBossEventPacket.createRemovePacket(this.bossbar.id))
-            return true
+        if (!this.progressVisible) {
+            return false
         }
-        return false
+        this.progressVisible = false
+        this.send(ClientboundBossEventPacket.createRemovePacket(this.session.bossbar.id))
+        return true
     }
 
-    public fun getResourcePackUrl(hash: String): String {
-        return this.packs.url(hash)
-    }
-
-    public fun getResourcePack(hash: String): InputStream? {
-        return this.reader.readResourcePack(hash)
-    }
-
-    public fun resetCamera() {
+    public fun resetCameraToLastPlayerPosition() {
         this.send(ClientboundPlayerPositionPacket(
-            0, PositionMoveRotation(this.position, Vec3.ZERO, 0.0F, 0.0F), setOf()
+            0, PositionMoveRotation(this.session.position, Vec3.ZERO, 0.0F, 0.0F), setOf()
         ))
     }
 
-    public fun markForTeleportation() {
-        this.teleported = false
+    public fun send(packet: Packet<*>) {
+        this.connection.sendReplayPacket(packet)
+    }
+
+    @Internal
+    public fun onDisconnect() {
+        this.disconnected = true
+        this.session.leave(this)
+    }
+
+    internal fun setForReplayView() {
+        this.removeFromServer()
+        this.connection.startViewingReplay(this)
+
+        this.removeServerState()
+        this.session.commands.sendCommands(this)
+    }
+
+    internal fun restoreToServer() {
+        this.connection.stopViewingReplay()
+        this.addBackToServer()
+    }
+
+    internal fun resetReplayState() {
+        this.removeReplayState()
+        this.forceResetCamera = true
+        this.sendViewerPlayerInfo()
+        synchronized(this) {
+            if (this.progressVisible) {
+                this.send(ClientboundBossEventPacket.createAddPacket(this.session.bossbar))
+            }
+        }
+    }
+
+    internal fun removeReplayState() {
+        this.send(ClientboundPlayerInfoRemovePacket(ArrayList(this.players)))
+        this.send(ClientboundRemoveEntitiesPacket(IntArrayList(this.entities)))
+        for (chunk in this.chunks.iterator()) {
+            this.send(ClientboundForgetLevelChunkPacket(ChunkPos.unpack(chunk)))
+        }
+        for (objective in this.objectives) {
+            val dummy = DummyScoreboard.objective(objective)
+            this.send(ClientboundSetObjectivePacket(dummy, ClientboundSetObjectivePacket.METHOD_REMOVE))
+        }
+        this.players.clear()
+        this.entities.clear()
+        this.chunks.clear()
+        this.objectives.clear()
+
+        this.send(ClientboundResourcePackPopPacket(Optional.empty()))
+
+        synchronized(this) {
+            if (this.progressVisible) {
+                this.send(ClientboundBossEventPacket.createRemovePacket(this.session.bossbar.id))
+            }
+        }
+    }
+
+    internal fun receive(packet: Packet<*>, teleported: Boolean, seeking: Boolean) {
+        if (this.shouldReceive(packet, teleported, seeking)) {
+            val modified = this.modifyPacket(packet)
+            this.trackPacket(modified)
+            this.send(modified)
+            this.afterReceive(modified)
+        }
+    }
+
+    @Synchronized
+    internal fun sendProgress(vararg packets: Packet<*>) {
+        if (this.progressVisible) {
+            for (packet in packets) {
+                this.send(packet)
+            }
+        }
     }
 
     private fun handleServerboundPacket(packet: Packet<*>): Boolean {
-        // This is run async!
         when (packet) {
-            is ServerboundChatCommandPacket -> ReplayViewerCommands.handleCommand(packet.command, this)
-            is ServerboundChatCommandSignedPacket -> ReplayViewerCommands.handleCommand(packet.command, this)
+            is ServerboundChatCommandPacket -> this.handleCommand(packet.command)
+            is ServerboundChatCommandSignedPacket -> this.handleCommand(packet.command)
+            is ServerboundChatPacket -> this.handleChat(packet.message)
+            is ServerboundCommandSuggestionPacket -> this.handleSuggestions(packet)
             else -> return false
         }
         return true
     }
 
-    private fun restart() {
-        if (!this.started) {
-            return
+    private fun handleCommand(command: String) {
+        this.server.execute {
+            if (this.session.viewers().contains(this)) {
+                this.session.commands.performCommand(this, command)
+            }
         }
-        this.removeReplayState()
-        this.coroutineScope.coroutineContext.cancelChildren()
-        this.teleported = false
-        this.target = Duration.ZERO
+    }
 
-        this.sendViewerPlayerInfo()
-        if (this.bossbar.isVisible) {
-            this.send(ClientboundBossEventPacket.createAddPacket(this.bossbar))
-        }
-
-        this.coroutineScope.launch {
-            // Un-lazy the markers
-            markers
-
-            try {
-                streamReplay { this.isActive }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                ArcadeUtils.logger.error("Exception while viewing replay", e)
-                server.execute {
-                    stop()
-                    player.sendSystemMessage(
-                        Component.literal("Exception while viewing replay, see logs for more info").red()
-                    )
+    private fun handleSuggestions(packet: ServerboundCommandSuggestionPacket) {
+        if (this.suggestionRequest.getAndSet(packet) == null) {
+            this.server.execute {
+                val request = this.suggestionRequest.getAndSet(null)
+                if (request != null && this.session.viewers().contains(this)) {
+                    this.session.commands.suggest(this, request.command).thenAccept { suggestions ->
+                        this.send(ClientboundCommandSuggestionsPacket(request.id, suggestions))
+                    }
                 }
             }
         }
     }
 
-    private suspend fun streamReplay(active: Supplier<Boolean>) {
-        var lastTime = Duration.ZERO
-        val iterator = this.reader.readPackets().iterator()
-        while (active.get() && iterator.hasNext()) {
-            val element = iterator.next()
-
-            element.use { (protocol, packet, time) ->
-                if (protocol == ConnectionProtocol.PLAY && time > this.target) {
-                    delay((time - lastTime) / this.speedMultiplier.toDouble())
-                }
-
-                while (this.shouldPauseStreaming()) {
-                    delay(50.milliseconds)
-                }
-
-                this.playbackPacket(protocol, packet, time, active)
-
-                if (protocol == ConnectionProtocol.PLAY) {
-                    this.updateProgress(time)
-                    lastTime = time
-                }
+    private fun handleChat(message: String) {
+        if (!this.session.settings.session.canChat || !message.all { StringUtil.isAllowedChatCharacter(it.code) }) {
+            return
+        }
+        this.server.execute {
+            if (this.session.viewers().contains(this)) {
+                this.session.broadcastChatMessage(this, message)
             }
         }
     }
 
-    private fun playbackPacket(
-        protocol: ConnectionProtocol,
-        packet: Packet<*>,
-        time: Duration,
-        active: Supplier<Boolean>
-    ) {
-        // We don't reconfigure the client, so we just ignore config packets,
-        // this should probably be reworked at some point...
-        if (protocol == ConnectionProtocol.CONFIGURATION && packet !is ClientboundResourcePackPushPacket) {
-            return
+    private fun shouldReceive(packet: Packet<*>, teleported: Boolean, seeking: Boolean): Boolean {
+        if (packet is ClientboundPlayerPositionPacket) {
+            // We want the client to teleport to the first initial position
+            // later positions will teleport the viewer which we don't want
+            val reset = this.forceResetCamera
+            this.forceResetCamera = false
+            return reset || teleported || seeking
         }
+        return true
+    }
 
-        if (this.shouldSendPacket(packet, time)) {
-            val modified = modifyPacketForViewer(packet)
-            this.onSendPacket(modified)
-            if (!active.get()) {
-                return
+    private fun modifyPacket(packet: Packet<*>): Packet<*> {
+        if (packet is ClientboundPlayerInfoUpdatePacket) {
+            val index = packet.entries().indexOfFirst { it.profileId == this.player.uuid }
+            if (index < 0) {
+                return packet
             }
-            this.send(modified)
-            this.afterSendPacket(modified)
+            val entries = ArrayList(packet.entries())
+            val previous = entries[index]
+            entries[index] = previous.copy(profileId = VIEWER_UUID, chatSession = null)
+            return ClientboundPlayerInfoUpdatePacket(packet.actions(), entries)
+        }
+        if (packet is ClientboundAddEntityPacket && packet.uuid == this.player.uuid) {
+            return packet.copy(uuid = VIEWER_UUID)
+        }
+        if (packet is ClientboundResourcePackPushPacket && packet.url == ReplayReader.EMBEDDED_RESOURCE_PACK_URL) {
+            val url = this.session.packs.url(packet.hash, this.connection)
+            return ClientboundResourcePackPushPacket(packet.id, url, packet.hash, packet.required, packet.prompt)
+        }
+        return packet
+    }
+
+    private fun trackPacket(packet: Packet<*>) {
+        // We keep track of some state to revert later
+        when (packet) {
+            is ClientboundLevelChunkWithLightPacket -> this.chunks.add(ChunkPos.pack(packet.x, packet.z))
+            is ClientboundForgetLevelChunkPacket -> this.chunks.remove(packet.pos.pack())
+            is ClientboundAddEntityPacket -> this.entities.add(packet.id)
+            is ClientboundRemoveEntitiesPacket -> this.entities.removeAll(packet.entityIds)
+            is ClientboundSetObjectivePacket -> {
+                if (packet.method == ClientboundSetObjectivePacket.METHOD_REMOVE) {
+                    this.objectives.remove(packet.objectiveName)
+                } else {
+                    this.objectives.add(packet.objectiveName)
+                }
+            }
+            is ClientboundPlayerInfoUpdatePacket -> {
+                for (entry in packet.newEntries()) {
+                    this.players.add(entry.profileId)
+                }
+            }
+            is ClientboundPlayerInfoRemovePacket -> this.players.removeAll(packet.profileIds.toSet())
+            is ClientboundLoginPacket, is ClientboundRespawnPacket -> this.forceResetCamera = true
         }
     }
 
-    private fun updateProgress(progress: Duration) {
-        if (abs((this.lastSentProgress - progress).inWholeMilliseconds) < 500) {
-            return
+    private fun afterReceive(packet: Packet<*>) {
+        when (packet) {
+            is ClientboundLoginPacket -> {
+                this.synchronizeClientLevel()
+                this.send(ClientboundGameEventPacket(CHANGE_GAME_MODE, GameType.SPECTATOR.id.toFloat()))
+            }
+            is ClientboundRespawnPacket -> {
+                this.send(ClientboundGameEventPacket(CHANGE_GAME_MODE, GameType.SPECTATOR.id.toFloat()))
+            }
         }
-        this.lastSentProgress = progress
-
-        val title = Component.empty()
-            .append(Component.literal(this.reader.path.nameWithoutExtension).lime())
-            .append(" ")
-            .append(Component.literal(progress.formatHHMMSS()).yellow().bold())
-        if (this.paused) {
-            title.append(Component.literal(" (PAUSED)").teal())
-        }
-        this.bossbar.name = title
-
-        this.progress = progress
-        this.bossbar.progress = progress.div(this.reader.duration).toFloat()
-
-        if (this.bossbar.isVisible) {
-            this.send(ClientboundBossEventPacket.createUpdateProgressPacket(this.bossbar))
-            this.send(ClientboundBossEventPacket.createUpdateNamePacket(this.bossbar))
-        }
-    }
-
-    private fun shouldPauseStreaming(): Boolean {
-        return this.paused || (this.server.isSingleplayer && Minecraft.getInstance().isPaused)
-    }
-
-    private fun sendTickingState() {
-        this.send(this.getTickingStatePacket())
-    }
-
-    private fun getTickingStatePacket(): ClientboundTickingStatePacket {
-        return ClientboundTickingStatePacket(this.tickSpeed * this.speedMultiplier, this.paused || this.tickFrozen)
-    }
-
-    private fun setForReplayView() {
-        this.removeFromServer()
-        this.connection.startViewingReplay(this)
-
-        this.removeServerState()
-        ReplayViewerCommands.sendCommandPacket(this::send)
     }
 
     private fun addBackToServer() {
@@ -437,200 +358,17 @@ public class ReplayViewer internal constructor(
         this.send(ClientboundResourcePackPopPacket(Optional.empty()))
     }
 
-    private fun removeReplayState() {
-        synchronized(this.players) {
-            this.send(ClientboundPlayerInfoRemovePacket(ArrayList(this.players)))
-        }
-        synchronized(this.entities) {
-            this.send(ClientboundRemoveEntitiesPacket(IntArrayList(this.entities)))
-        }
-        synchronized(this.chunks) {
-            for (chunk in this.chunks.iterator()) {
-                this.connection.send(ClientboundForgetLevelChunkPacket(ChunkPos.unpack(chunk)))
-            }
-        }
-        synchronized(this.objectives) {
-            for (objective in this.objectives) {
-                val dummy = Objective(
-                    Scoreboard(),
-                    objective,
-                    ObjectiveCriteria.DUMMY,
-                    Component.empty(),
-                    ObjectiveCriteria.RenderType.INTEGER,
-                    false,
-                    null
-                )
-                this.send(ClientboundSetObjectivePacket(dummy, ClientboundSetObjectivePacket.METHOD_REMOVE))
-            }
-        }
-
-        this.send(ClientboundResourcePackPopPacket(Optional.empty()))
-
-        if (this.bossbar.isVisible) {
-            this.send(ClientboundBossEventPacket.createRemovePacket(this.bossbar.id))
-        }
-    }
-
     private fun sendViewerPlayerInfo() {
         this.players.add(this.player.uuid)
 
         val entry = ClientboundPlayerInfoUpdatePacket.Entry(
-            this.player.uuid,
-            this.player.gameProfile,
-            false,
-            0,
-            GameType.SPECTATOR,
-            null,
-            true,
-            0,
-            null
+            this.player.uuid, this.player.gameProfile, false,
+            0, GameType.SPECTATOR, null, true, 0, null
         )
-        this.send(
-            ReplayViewerUtils.createClientboundPlayerInfoUpdatePacket(
+        this.send(ClientboundPlayerInfoUpdatePacket(
             EnumSet.of(Action.ADD_PLAYER, Action.UPDATE_GAME_MODE),
             listOf(entry)
         ))
-    }
-
-    private fun shouldSendPacket(packet: Packet<*>, time: Duration): Boolean {
-        return when (packet) {
-            // We don't want the viewing player to be able to die
-            is ClientboundSetHealthPacket -> false
-            is ClientboundGameEventPacket -> packet.event != CHANGE_GAME_MODE
-            is ClientboundPlayerPositionPacket -> {
-                if (!packet.relatives.containsAll(setOf(Relative.X, Relative.Y, Relative.Z))) {
-                    this.position = packet.change.position
-                }
-                // We want the client to teleport to the first initial position
-                // later positions will teleport the viewer which we don't want
-                val teleported = this.teleported
-                this.teleported = true
-                !teleported || time < this.target
-            }
-            else -> true
-        }
-    }
-
-    private fun onSendPacket(packet: Packet<*>) {
-        // We keep track of some state to revert later
-        when (packet) {
-            is ClientboundLevelChunkWithLightPacket -> this.chunks.add(ChunkPos.pack(packet.x, packet.z))
-            is ClientboundForgetLevelChunkPacket -> this.chunks.remove(packet.pos.pack())
-            is ClientboundAddEntityPacket -> this.entities.add(packet.id)
-            is ClientboundRemoveEntitiesPacket -> this.entities.removeAll(packet.entityIds)
-            is ClientboundSetObjectivePacket -> {
-                if (packet.method == ClientboundSetObjectivePacket.METHOD_REMOVE) {
-                    this.objectives.remove(packet.objectiveName)
-                } else {
-                    this.objectives.add(packet.objectiveName)
-                }
-            }
-            is ClientboundPlayerInfoUpdatePacket -> {
-                for (entry in packet.newEntries()) {
-                    this.players.add(entry.profileId)
-                }
-            }
-            is ClientboundPlayerInfoRemovePacket -> this.players.removeAll(packet.profileIds.toSet())
-            is ClientboundRespawnPacket -> this.teleported = false
-        }
-    }
-
-    private fun afterSendPacket(packet: Packet<*>) {
-        when (packet) {
-            is ClientboundLoginPacket -> {
-                this.synchronizeClientLevel()
-                this.send(ClientboundGameEventPacket(CHANGE_GAME_MODE, GameType.SPECTATOR.id.toFloat()))
-            }
-            is ClientboundRespawnPacket -> {
-                this.send(ClientboundGameEventPacket(CHANGE_GAME_MODE, GameType.SPECTATOR.id.toFloat()))
-            }
-        }
-    }
-
-    private fun modifyPacketForViewer(packet: Packet<*>): Packet<*> {
-        if (packet is ClientboundLoginPacket) {
-            // Give the viewer a different ID to not conflict
-            // with any entities in the replay
-            return ClientboundLoginPacket(
-                VIEWER_ID,
-                packet.hardcore,
-                packet.levels,
-                packet.maxPlayers,
-                packet.chunkRadius,
-                packet.simulationDistance,
-                packet.reducedDebugInfo,
-                packet.showDeathScreen,
-                packet.doLimitedCrafting,
-                packet.commonPlayerSpawnInfo,
-                packet.onlineMode,
-                packet.enforcesSecureChat
-            )
-        }
-        if (packet is ClientboundPlayerInfoUpdatePacket) {
-            val copy = ArrayList(packet.entries())
-            if (packet.actions().contains(Action.INITIALIZE_CHAT)) {
-                val iter = copy.listIterator()
-                while (iter.hasNext()) {
-                    val entry = iter.next()
-                    iter.set(ClientboundPlayerInfoUpdatePacket.Entry(
-                        entry.profileId,
-                        entry.profile,
-                        entry.listed,
-                        entry.latency,
-                        entry.gameMode,
-                        entry.displayName,
-                        entry.showHat,
-                        entry.listOrder,
-                        null
-                    ))
-                }
-            }
-
-            val index = packet.entries().indexOfFirst { it.profileId == this.player.uuid }
-            if (index >= 0) {
-                val previous = copy[index]
-                copy[index] = ClientboundPlayerInfoUpdatePacket.Entry(
-                    VIEWER_UUID,
-                    previous.profile,
-                    previous.listed,
-                    previous.latency,
-                    previous.gameMode,
-                    previous.displayName,
-                    previous.showHat,
-                    previous.listOrder,
-                    null
-                )
-            }
-            return ReplayViewerUtils.createClientboundPlayerInfoUpdatePacket(packet.actions(), copy)
-        }
-        if (packet is ClientboundAddEntityPacket && packet.uuid == this.player.uuid) {
-            return ClientboundAddEntityPacket(
-                packet.id,
-                VIEWER_UUID,
-                packet.x,
-                packet.y,
-                packet.z,
-                packet.xRot,
-                packet.yRot,
-                packet.type,
-                packet.data,
-                packet.movement,
-                packet.yHeadRot.toDouble()
-            )
-        }
-        if (packet is ClientboundPlayerChatPacket) {
-            // We don't want to deal with chat validation...
-            val message = packet.unsignedContent.getOrElse { Component.literal(packet.body.content) }
-            val decorated = packet.chatType.decorate(message)
-            return ClientboundSystemChatPacket(decorated, false)
-        }
-        if (packet is ClientboundTickingStatePacket) {
-            this.tickSpeed = packet.tickRate
-            this.tickFrozen = packet.isFrozen
-            return this.getTickingStatePacket()
-        }
-
-        return packet
     }
 
     private fun synchronizeClientLevel() {
@@ -640,12 +378,8 @@ public class ReplayViewer internal constructor(
         ))
     }
 
-    internal fun send(packet: Packet<*>) {
-        this.connection.sendReplayPacket(packet)
-    }
-
     internal companion object {
-        private const val VIEWER_ID = Int.MAX_VALUE - 10
+        const val VIEWER_ID = Int.MAX_VALUE - 10
         private val VIEWER_UUID: UUID = UUIDUtil.createOfflinePlayerUUID("-ViewingProfile-")
 
         fun registerEvents() {
@@ -654,7 +388,7 @@ public class ReplayViewer internal constructor(
 
         private fun onPlayerServerboundPacket(event: PlayerServerboundPacketEvent) {
             val (player, packet) = event
-            val viewer = player.connection.getViewingReplay() ?: return
+            val viewer = player.connection.getReplayViewer() ?: return
             if (viewer.handleServerboundPacket(packet) || !ReplayViewerPackets.serverboundBypass(packet)) {
                 event.cancel()
             }

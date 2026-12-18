@@ -36,7 +36,6 @@
     "rejoin.ServerConfigurationPacketListenerImplMixin",
     "rejoin.ServerPlayerMixin",
     "studio.CustomViaPlatformMixin",
-    "viewer.ClientboundPlayerInfoUpdatePacketAccessor",
     "viewer.EntityInvoker",
     "viewer.ServerGamePacketListenerImplMixin"
   ],

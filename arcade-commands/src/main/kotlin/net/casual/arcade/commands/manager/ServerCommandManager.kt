@@ -30,19 +30,17 @@ public open class ServerCommandManager(
 
     override fun register(literal: LiteralArgumentBuilder<CommandSourceStack>) {
         this.dispatcher.register(literal)
-        this.resendCommands()
-
         this.parseBox = ParseBox.fromFullTree(this.dispatcher)
         this.suggestionBox = SuggestionBox.fromFullTree(this.dispatcher)
+        this.resendCommands()
     }
 
     override fun register(tree: CommandTree<CommandSourceStack>) {
         val context = CommandBuildContext.simple(this.server.worldData.enabledFeatures())
         tree.register(this.dispatcher, context)
-        this.resendCommands()
-
         this.parseBox = ParseBox.fromFullTree(this.dispatcher)
         this.suggestionBox = SuggestionBox.fromFullTree(this.dispatcher)
+        this.resendCommands()
     }
 
     public fun initialize(registry: ListenerRegistry<ServerSideEvent>) {

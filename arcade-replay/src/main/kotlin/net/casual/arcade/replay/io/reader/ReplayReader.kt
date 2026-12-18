@@ -10,17 +10,17 @@ import java.io.InputStream
 import java.nio.file.Path
 import kotlin.time.Duration
 
-public interface ReplayReader {
+public interface ReplayReader: AutoCloseable {
     public val duration: Duration
     public val path: Path
 
-    public fun jumpTo(timestamp: Duration): Boolean
-
-    public fun readPackets(): Sequence<ReplayPacketData>
+    public fun createCursor(): ReplayCursor
 
     public fun readResourcePack(hash: String): InputStream?
 
     public fun readMarkers(): Multimap<String?, ReplayMarker>
 
-    public fun close()
+    public companion object {
+        public const val EMBEDDED_RESOURCE_PACK_URL: String = "arcade-replay://embedded"
+    }
 }
