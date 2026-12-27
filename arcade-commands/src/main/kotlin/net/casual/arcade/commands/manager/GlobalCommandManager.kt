@@ -11,6 +11,7 @@ import net.casual.arcade.events.ListenerRegistry
 import net.casual.arcade.events.SimpleListenerRegistry
 import net.casual.arcade.events.common.ServerSideEvent
 import net.casual.arcade.events.server.ServerStartEvent
+import net.casual.arcade.events.server.ServerStopEvent
 import net.casual.arcade.events.utils.register
 import net.minecraft.commands.CommandBuildContext
 import net.minecraft.commands.CommandSourceStack
@@ -19,7 +20,7 @@ public object GlobalCommandManager: CommandRegistry<CommandSourceStack> {
     private val delayed = ArrayList<CommandTree<CommandSourceStack>>()
     private val managers = HashMap<ServerCommandManager, ListenerRegistry<ServerSideEvent>>()
 
-    private lateinit var global: ServerCommandManager
+    private var global: ServerCommandManager? = null
 
     override fun register(literal: LiteralArgumentBuilder<CommandSourceStack>) {
         this.register(object: CommandTree<CommandSourceStack> {
@@ -30,8 +31,9 @@ public object GlobalCommandManager: CommandRegistry<CommandSourceStack> {
     }
 
     override fun register(tree: CommandTree<CommandSourceStack>) {
-        if (this::global.isInitialized) {
-            this.global.register(tree)
+        val global = this.global
+        if (global != null) {
+            global.register(tree)
         } else {
             this.delayed.add(tree)
         }
@@ -56,12 +58,20 @@ public object GlobalCommandManager: CommandRegistry<CommandSourceStack> {
 
     internal fun registerEvents() {
         GlobalEventHandler.Server.register<ServerStartEvent> {
-            this.global = ServerCommandManager(it.server)
-            this.addManager(this.global)
+            val manager = ServerCommandManager(it.server)
+            this.global = manager
+            this.addManager(manager)
             for (tree in this.delayed) {
-                this.global.register(tree)
+                manager.register(tree)
             }
             this.delayed.clear()
+        }
+        GlobalEventHandler.Server.register<ServerStopEvent> {
+            val manager = this.global
+            if (manager != null) {
+                this.global = null
+                this.removeManager(manager)
+            }
         }
     }
 }
