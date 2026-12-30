@@ -170,10 +170,10 @@ public sealed class GlobalEventHandler<E: Event>(
 
     private fun getMainThreadExecutor(event: Event, type: Class<out Event>): ThreadExecutor {
         val executor = this.side.executor()
-        if (executor == null) {
+        if (executor == null || event is MissingExecutorEvent) {
             if (event !is MissingExecutorEvent) {
                 logger.warn(
-                    "Detected broadcasted event (type: {}), before {} was created, may be unsafe...",
+                    "Detected broadcasted event (type: {}), before {} was created or after it was stopped, may be unsafe...",
                     type.simpleName,
                     this.side.name.lowercase()
                 )

@@ -4,6 +4,7 @@
  */
 package net.casual.arcade.replay.events
 
+import net.casual.arcade.events.common.MissingExecutorEvent
 import net.casual.arcade.events.common.ServerSideEvent
 import net.casual.arcade.events.phase.BuiltInEventPhases
 import net.casual.arcade.replay.recorder.ReplayRecorder
@@ -12,7 +13,7 @@ import java.nio.file.Path
 public data class ReplayRecorderSaveEvent(
     val recorder: ReplayRecorder,
     val output: Path
-): ServerSideEvent {
+): ServerSideEvent, MissingExecutorEvent {
     public companion object {
         public const val PHASE_PRE: Int = BuiltInEventPhases.PRE
 

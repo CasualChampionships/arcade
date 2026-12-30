@@ -6,7 +6,8 @@ package net.casual.arcade.events.common
 
 /**
  * This interface is used to represent all events that
- * may fire before the server/client has been fully initialized.
+ * may fire before the server/client has been fully initialized,
+ * or after the server/client is shutting down.
  *
  * This type is needed as [net.casual.arcade.events.GlobalEventHandler]
  * has logic in place to ensure that events are broadcasted on the correct
