@@ -7,7 +7,7 @@ package net.casual.arcade.replay.recorder.rejoin
 import net.casual.arcade.pack.utils.ResourcePackUtils
 import net.casual.arcade.pack.utils.ResourcePackUtils.toPushPacket
 import net.casual.arcade.replay.recorder.ReplayRecorder
-import net.casual.arcade.replay.viewer.ReplayViewerUtils
+import net.casual.arcade.utils.ClientboundPlayerInfoUpdatePacket
 import net.casual.arcade.utils.player.server
 import net.minecraft.network.protocol.common.ClientboundResourcePackPopPacket
 import net.minecraft.network.protocol.game.*
@@ -149,7 +149,7 @@ public class RejoinedReplayPlayer private constructor(
                 }
             }
             if (hidden.isNotEmpty()) {
-                listener.send(ReplayViewerUtils.createClientboundPlayerInfoUpdatePacket(
+                listener.send(ClientboundPlayerInfoUpdatePacket(
                     EnumSet.of(Action.UPDATE_LISTED),
                     hidden
                 ))

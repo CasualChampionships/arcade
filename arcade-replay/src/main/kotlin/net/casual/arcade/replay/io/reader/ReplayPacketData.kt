@@ -12,6 +12,7 @@ public data class ReplayPacketData(
     val protocol: ConnectionProtocol,
     val packet: Packet<*>,
     val timestamp: Duration,
+    val teleported: Boolean = false,
     private val release: () -> Unit = { }
 ): AutoCloseable {
     override fun close() {

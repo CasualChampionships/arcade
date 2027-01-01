@@ -10,19 +10,17 @@ import it.unimi.dsi.fastutil.ints.IntOpenHashSet
 import net.casual.arcade.replay.io.FlashbackIO
 import net.casual.arcade.replay.util.flashback.FlashbackAction
 import net.casual.arcade.replay.util.flashback.FlashbackMeta
-import net.casual.arcade.utils.JsonUtils
 import net.minecraft.core.RegistryAccess
 import net.minecraft.network.RegistryFriendlyByteBuf
 import java.nio.file.FileSystem
 import java.nio.file.Path
 import java.util.*
-import kotlin.io.path.notExists
 import kotlin.io.path.readBytes
-import kotlin.io.path.reader
 
 public class FlashbackChunkedReader(
     private val system: FileSystem,
-    private val access: RegistryAccess
+    private val access: RegistryAccess,
+    public val meta: FlashbackMeta,
 ) {
     private val chunks = TreeMap<Int, PlayableChunk>()
     private var current: Map.Entry<Int, PlayableChunk>
@@ -34,11 +32,9 @@ public class FlashbackChunkedReader(
     private val actions = Int2ObjectOpenHashMap<FlashbackAction>()
     private val ignored = IntOpenHashSet()
 
-    public val meta: FlashbackMeta = this.readMeta()
-
     init {
         var ticks = 0
-        for ((name, meta) in this.meta.chunks) {
+        for ([name, meta] in this.meta.chunks) {
             this.chunks[ticks] = PlayableChunk(this.system.getPath(name), meta)
             ticks += meta.duration
         }
@@ -149,20 +145,6 @@ public class FlashbackChunkedReader(
         this.snapshotIndex = this.buffer.readerIndex()
         this.buffer.skipBytes(snapshotSize)
         this.playbackIndex = this.buffer.readerIndex()
-    }
-
-    private fun readMeta(): FlashbackMeta {
-        var metadata = this.system.getPath(FlashbackIO.METADATA)
-        if (metadata.notExists()) {
-            metadata = this.system.getPath(FlashbackIO.METADATA_OLD)
-            if (metadata.notExists()) {
-                throw IllegalStateException("Flashback file has no metadata!")
-            }
-        }
-
-        return metadata.reader().use {
-            JsonUtils.decodeWith(FlashbackMeta.CODEC, it)
-        }.orThrow
     }
 
     private data class PlayableChunk(

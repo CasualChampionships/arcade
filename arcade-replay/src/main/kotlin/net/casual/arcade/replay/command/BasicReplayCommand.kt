@@ -16,6 +16,7 @@ import net.casual.arcade.commands.utils.executes
 import net.casual.arcade.commands.utils.fail
 import net.casual.arcade.commands.utils.literal
 import net.casual.arcade.commands.utils.success
+import net.casual.arcade.commands.utils.suggests
 import net.casual.arcade.replay.io.ReplayFormat
 import net.casual.arcade.replay.recorder.ReplayRecorder
 import net.casual.arcade.replay.recorder.chunk.ChunkArea
@@ -24,8 +25,11 @@ import net.casual.arcade.replay.recorder.chunk.ReplayChunkRecorders
 import net.casual.arcade.replay.recorder.player.ReplayPlayerRecorder
 import net.casual.arcade.replay.recorder.player.ReplayPlayerRecorders
 import net.casual.arcade.replay.util.FileUtils.streamDirectoryEntriesOrEmpty
-import net.casual.arcade.replay.viewer.ReplayViewers
+import net.casual.arcade.replay.viewer.ReplayViewerSession
+import net.casual.arcade.replay.viewer.ReplayViewerSessions
+import net.casual.arcade.replay.viewer.ReplayViewerUtils.getReplayViewer
 import net.casual.arcade.utils.ArcadeUtils
+import net.casual.arcade.utils.player.username
 import net.minecraft.commands.CommandBuildContext
 import net.minecraft.commands.CommandSourceStack
 import net.minecraft.commands.arguments.EntityArgument
@@ -90,6 +94,12 @@ public open class BasicReplayCommand(
                     executes(::viewReplay)
                 }
             }
+            literal("join") {
+                argument("owner", StringArgument.word()) {
+                    suggests { _ -> getJoinableViewableReplayOwners() }
+                    executes(::joinReplay)
+                }
+            }
             literal("status") {
                 executes(::queryReplayStatuses)
             }
@@ -111,6 +121,14 @@ public open class BasicReplayCommand(
 
     protected open fun createChunkRecorder(area: ChunkArea, path: Path, format: ReplayFormat): ReplayChunkRecorder {
         return ReplayChunkRecorders.create(area, path, format)
+    }
+
+    protected open fun createSession(path: Path, player: ServerPlayer): ReplayViewerSession {
+        return ReplayViewerSessions.create(path, player)
+    }
+
+    protected open fun canJoin(session: ReplayViewerSession, player: ServerPlayer): Boolean {
+        return true
     }
 
     private fun startPlayerReplay(context: CommandContext<CommandSourceStack>): Int {
@@ -171,11 +189,26 @@ public open class BasicReplayCommand(
         val name = StringArgument.getString(context, "name")
         val path = this.path.resolve(name)
         try {
-            val viewer = ReplayViewers.create(path, context.source.playerOrException)
-            viewer.start()
+            val session = this.createSession(path, context.source.playerOrException)
+            session.start()
         } catch (e: Exception) {
             ArcadeUtils.logger.error("Failed to view replay", e)
         }
+    }
+
+    private fun joinReplay(context: CommandContext<CommandSourceStack>): Int {
+        val player = context.source.playerOrException
+        val name = StringArgument.getString(context, "owner")
+        val session = ReplayViewerSessions.sessions().find { it.owner.player.username == name }
+            ?: return context.source.fail("$name is not viewing a replay")
+        if (player.connection.getReplayViewer() != null) {
+            return context.source.fail("You are already viewing a replay")
+        }
+        if (!session.settings.session.canOthersJoin || !this.canJoin(session, player)) {
+            return context.source.fail("You cannot join $name's replay")
+        }
+        session.join(player)
+        return context.source.success("Joined $name's replay")
     }
 
     private fun queryReplayStatuses(context: CommandContext<CommandSourceStack>): Int {
@@ -183,7 +216,7 @@ public open class BasicReplayCommand(
 
         val players = getStatusFor("Players", ReplayPlayerRecorders.recorders())
         val chunks = getStatusFor("Chunks", ReplayChunkRecorders.recorders())
-        val closing = listOf(ReplayPlayerRecorders.closing(), ReplayChunkRecorders.closing()).flatten()
+        val closing = ReplayPlayerRecorders.closing() + ReplayChunkRecorders.closing()
 
         for (player in players) {
             builder.append("${player}\n")
@@ -221,6 +254,12 @@ public open class BasicReplayCommand(
             return lines
         }
         return listOf("Not Currently Recording $type")
+    }
+
+    private fun getJoinableViewableReplayOwners(): List<String> {
+        return ReplayViewerSessions.sessions()
+            .filter { it.settings.session.canOthersJoin }
+            .map { it.owner.player.username }
     }
 
     @Suppress("UnusedParameter")

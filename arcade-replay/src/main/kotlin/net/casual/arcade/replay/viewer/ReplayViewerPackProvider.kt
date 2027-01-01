@@ -7,20 +7,30 @@ package net.casual.arcade.replay.viewer
 import net.casual.arcade.pack.host.GlobalPackHost
 import net.casual.arcade.pack.host.ReadablePack
 import net.casual.arcade.pack.host.provider.PackProvider
+import net.minecraft.server.network.ServerGamePacketListenerImpl
 
-public class ReplayViewerPackProvider(
-    private val viewer: ReplayViewer
+internal class ReplayViewerPackProvider(
+    private val session: ReplayViewerSession
 ): PackProvider {
-    private val regex = Regex("""^replay/([0-9a-f]{5,40})$""")
+    private val prefix = "replay/${this.session.id}/"
 
     override fun get(name: String): ReadablePack? {
-        val match = this.regex.find(name) ?: return null
-        val hash = match.groups[1]!!.value
-        val stream = this.viewer.getResourcePack(hash) ?: return null
+        if (!name.startsWith(this.prefix)) {
+            return null
+        }
+        val hash = name.substring(this.prefix.length)
+        if (!HASH.matches(hash)) {
+            return null
+        }
+        val stream = this.session.readResourcePack(hash) ?: return null
         return ReadablePack.of(hash, stream)
     }
 
-    public fun url(hash: String): String {
-        return GlobalPackHost.createUrl("replay/$hash").resolve(this.viewer.connection)
+    fun url(hash: String, connection: ServerGamePacketListenerImpl): String {
+        return GlobalPackHost.createUrl("${this.prefix}$hash").resolve(connection)
+    }
+
+    private companion object {
+        val HASH = Regex("^[0-9a-f]{5,40}$")
     }
 }
